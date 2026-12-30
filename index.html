@@ -80,6 +80,7 @@
       }
     }, 180);
 
+    let gameLoaded = false;
     enterBtn.addEventListener("click", async () => {
       try {
         if (document.documentElement.requestFullscreen) {
@@ -90,6 +91,11 @@
         }
       } catch (_) {}
       splash.style.display = "none";
+      document.getElementById("hud").style.display = "none";
+      if (!gameLoaded) {
+        gameLoaded = true;
+        await import("./js/game.js");
+      }
     });
   </script>
 </body>
