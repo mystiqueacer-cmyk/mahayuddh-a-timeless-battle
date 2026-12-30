@@ -1,1 +1,10 @@
+{
+  "name": "Mahayuddh - A Timeless Battle",
+  "short_name": "Mahayuddh",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0d14",
+  "theme_color": "#d4a017"
+}
 
