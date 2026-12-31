@@ -45,16 +45,13 @@ const MINOR_BEAST_POOL = [
   { kind: "sprite", name: "Aranya Drake", color: "#a3e635", hp: 620, dmg: 30, atkRate: 1.45, range: 195 }
 ];
 
-const LEFT_JUNGLE_ANCHORS = [
-  { x: 860, y: 1320 },
-  { x: 760, y: 820 }
+// Point-mirrored base coordinates around (WORLD.w/2, WORLD.h/2) = (1600, 1000)
+const MIRROR_CAMP_PAIRS = [
+  { id: "buff_blue", tpl: BUFF_TEMPLATES.blue, a: { x: 760, y: 820 }, zoneA: "left", zoneB: "right" },
+  { id: "buff_red", tpl: BUFF_TEMPLATES.red, a: { x: 1960, y: 1460 }, zoneA: "right", zoneB: "left" },
+  { id: "minor_pair", tpl: null, a: { x: 860, y: 1320 }, zoneA: "left", zoneB: "right" }
 ];
-
-const RIGHT_JUNGLE_ANCHORS = [
-  { x: 2340, y: 680 },
-  { x: 2460, y: 1160 },
-  { x: 2040, y: 1410 }
-];
+const EXTRA_RIGHT_ANCHOR = { x: 2460, y: 1160 };
 
 function mirrorPoint(pt) {
   return { x: WORLD.w - pt.x, y: WORLD.h - pt.y };
@@ -85,10 +82,11 @@ function buildTowers() {
   return specs.map((t) => ({ ...t, hp: 1600, maxHp: 1600, range: 260, dmg: 75, cd: 0 }));
 }
 
-function makeBeast(id, zone, tpl, anchor) {
+function makeBeast(id, zone, tpl, anchor, isBuff) {
   return {
     id,
     zone,
+    isBuff,
     ...tpl,
     homeX: anchor.x,
     homeY: anchor.y,
@@ -98,32 +96,28 @@ function makeBeast(id, zone, tpl, anchor) {
     alive: true,
     respawn: 0,
     atkCd: 0,
-    leashRadius: 230,
+    leashRadius: 240,
     aggroTarget: null
   };
 }
 
 function rollJungleBeasts() {
-  const flipBuffs = Math.random() < 0.5;
-  const leftBuffTpl = flipBuffs ? BUFF_TEMPLATES.red : BUFF_TEMPLATES.blue;
-  const rightBuffTpl = flipBuffs ? BUFF_TEMPLATES.blue : BUFF_TEMPLATES.red;
-  const minorLeft = MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
-  const minorRightA = MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
-  const minorRightB = MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
-
-  const leftMirroredToRight = mirrorPoint(LEFT_JUNGLE_ANCHORS[0]);
-
-  return [
-    makeBeast("left_0", "left", leftBuffTpl, LEFT_JUNGLE_ANCHORS[0]),
-    makeBeast("left_1", "left", minorLeft, LEFT_JUNGLE_ANCHORS[1]),
-    makeBeast("right_0", "right", rightBuffTpl, leftMirroredToRight),
-    makeBeast("right_1", "right", minorRightA, RIGHT_JUNGLE_ANCHORS[1]),
-    makeBeast("right_2", "right", minorRightB, RIGHT_JUNGLE_ANCHORS[2])
-  ];
+  const beasts = [];
+  for (const pair of MIRROR_CAMP_PAIRS) {
+    const tpl = pair.tpl || MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
+    const bPt = mirrorPoint(pair.a);
+    const isBuff = pair.tpl !== null;
+    beasts.push(makeBeast(`${pair.id}_a`, pair.zoneA, tpl, pair.a, isBuff));
+    beasts.push(makeBeast(`${pair.id}_b`, pair.zoneB, tpl, bPt, isBuff));
+  }
+  const extraTpl = MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
+  beasts.push(makeBeast("right_extra", "right", extraTpl, EXTRA_RIGHT_ANCHOR, false));
+  return beasts;
 }
 
 const state = {
   started: false,
+  debug: false,
   gameOver: null,
   selectedHero: HERO_ROSTER[0],
   playerSide: "pandava",
@@ -228,12 +222,16 @@ function roleStats(role) {
   }
 }
 
-function assignmentForRole(role, idx) {
-  if (role === "Assassin") return "jungle";
-  if (role === "Tank") return "roam";
-  if (role === "MM") return "bot";
-  if (role === "Mage") return "mid";
-  return idx % 2 === 0 ? "top" : "mid";
+function buildTeamRoles(playerRole) {
+  const roles = ["top", "mid", "bot", "jungle", "roam"];
+  const preferred =
+    playerRole === "MM" ? "bot" :
+    playerRole === "Assassin" ? "jungle" :
+    playerRole === "Tank" ? "roam" :
+    playerRole === "Mage" ? "mid" : "top";
+  const idx = roles.indexOf(preferred);
+  if (idx >= 0) roles.splice(idx, 1);
+  return roles; // 4 bot assignments so player + 4 bots = 1 top, 1 mid, 1 bot, 1 jungle, 1 roam
 }
 
 function createUI() {
@@ -247,6 +245,9 @@ function createUI() {
     font-family:system-ui,-apple-system,sans-serif; color:#f5ecd7;
   `;
   wrap.innerHTML = `
+    <button id="btnDbg" style="position:fixed;top:8px;left:12px;z-index:20;pointer-events:auto;
+      padding:5px 10px;border-radius:999px;border:1px solid rgba(212,160,23,.65);
+      background:rgba(12,15,24,.88);color:#d8cfa8;font-size:11px;font-weight:700;">DBG</button>
     <div id="topBar" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);
       background:rgba(12,15,24,.9);border:1px solid rgba(212,160,23,.72);padding:5px 14px;
       border-radius:999px;font-size:12px;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45);">
@@ -296,6 +297,13 @@ function createUI() {
   state.ui = wrap;
   state.miniCanvas = document.getElementById("miniMap");
   state.miniCtx = state.miniCanvas.getContext("2d");
+
+  const dbgBtn = document.getElementById("btnDbg");
+  dbgBtn.addEventListener("click", () => {
+    state.debug = !state.debug;
+    dbgBtn.style.borderColor = state.debug ? "#4ade80" : "rgba(212,160,23,.65)";
+    dbgBtn.style.color = state.debug ? "#4ade80" : "#d8cfa8";
+  });
 
   state.miniCanvas.addEventListener("click", () => {
     const aStatus = state.airavat.alive ? "UP" : `${Math.ceil(state.airavat.respawnTimer)}s`;
@@ -392,13 +400,14 @@ function showHeroPicker() {
   });
 }
 
-function makeHeroEntity(hero, side, x, y, lane, assignment) {
+function makeHeroEntity(hero, side, x, y, roleSlot) {
   const st = roleStats(hero.role);
+  const lane = roleSlot === "jungle" || roleSlot === "roam" ? "mid" : roleSlot;
   return {
-    ...hero, side, lane, assignment, x, y,
+    ...hero, side, lane, roleSlot, x, y, wp: 1,
     hp: st.hp, maxHp: st.hp, spd: st.spd, atk: st.atk, range: st.range,
     facingX: side === "pandava" ? 0.8 : -0.8, facingY: side === "pandava" ? -0.6 : 0.6,
-    respawn: 0, atkCd: 0, departDelay: 0.7, ichchaReady: hero.id === "bhishma"
+    respawn: 0, atkCd: 0, departDelay: 0.6, ichchaReady: hero.id === "bhishma"
   };
 }
 
@@ -410,28 +419,45 @@ function startMatch() {
   const pCore = state.cores[side];
   const eCore = state.cores[enemySide];
 
-  state.player = makeHeroEntity(state.selectedHero, side, pCore.x + (side === "pandava" ? 55 : -55), pCore.y + (side === "pandava" ? -35 : 35), "mid", "mid");
+  const playerRoleSlot =
+    state.selectedHero.role === "MM" ? "bot" :
+    state.selectedHero.role === "Assassin" ? "jungle" :
+    state.selectedHero.role === "Tank" ? "roam" :
+    state.selectedHero.role === "Mage" ? "mid" : "top";
+
+  state.player = makeHeroEntity(
+    state.selectedHero, side,
+    pCore.x + (side === "pandava" ? 55 : -55),
+    pCore.y + (side === "pandava" ? -35 : 35),
+    playerRoleSlot
+  );
   state.player.departDelay = 0;
 
   const pool = HERO_ROSTER.filter((h) => h.id !== state.selectedHero.id);
-  const slotDefs = [
-    { side, lane: "top" }, { side, lane: "bot" }, { side, lane: "mid" }, { side, lane: "top" },
-    { side: enemySide, lane: "mid" }, { side: enemySide, lane: "top" }, { side: enemySide, lane: "bot" },
-    { side: enemySide, lane: "mid" }, { side: enemySide, lane: "bot" }
-  ];
-  state.bots = slotDefs.map((slot, idx) => {
+  const allyRoles = buildTeamRoles(state.selectedHero.role);
+  const enemyRoles = ["top", "mid", "bot", "jungle", "roam"];
+  const bots = [];
+
+  allyRoles.forEach((roleSlot, idx) => {
     const h = pool[idx % pool.length];
-    const base = slot.side === "pandava" ? pCore : eCore;
-    const offsetAngle = (idx * Math.PI * 2) / 5;
-    const bx = base.x + Math.cos(offsetAngle) * 42;
-    const by = base.y + Math.sin(offsetAngle) * 42;
-    const bot = makeHeroEntity(h, slot.side, bx, by, slot.lane, assignmentForRole(h.role, idx));
-    bot.departDelay = 0.6 + (idx % 5) * 0.25;
-    return bot;
+    const ang = (idx * Math.PI * 2) / 4;
+    const b = makeHeroEntity(h, side, pCore.x + Math.cos(ang) * 42, pCore.y + Math.sin(ang) * 42, roleSlot);
+    b.departDelay = 0.5 + idx * 0.2;
+    bots.push(b);
   });
 
+  enemyRoles.forEach((roleSlot, idx) => {
+    const h = pool[(idx + 2) % pool.length];
+    const ang = (idx * Math.PI * 2) / 5;
+    const b = makeHeroEntity(h, enemySide, eCore.x + Math.cos(ang) * 42, eCore.y + Math.sin(ang) * 42, roleSlot);
+    b.wp = LANE_PATHS[b.lane].length - 2;
+    b.departDelay = 0.5 + idx * 0.2;
+    bots.push(b);
+  });
+
+  state.bots = bots;
   queueWave();
-  setBanner("Allies & enemies spawn at Core · Mirrored buffs active.", 3.5);
+  setBanner("5-role split active (top/mid/bot/jungle/roam) · Mirrored buffs.", 3.5);
   state.started = true;
 }
 
@@ -479,12 +505,7 @@ function spawnRiverWisp() {
 
 function claimWispVision(killerSide) {
   const p = state.player;
-  const sidePos = killerSide === "pandava" ? state.cores.pandava : state.cores.kaurava;
-  const distLeft = Math.hypot(sidePos.x - LEFT_JUNGLE_ANCHORS[0].x, sidePos.y - LEFT_JUNGLE_ANCHORS[0].y);
-  const distRight = Math.hypot(sidePos.x - RIGHT_JUNGLE_ANCHORS[0].x, sidePos.y - RIGHT_JUNGLE_ANCHORS[0].y);
-  const zone = killerSide === "pandava"
-    ? (distRight <= distLeft ? "right" : "left")
-    : (distLeft <= distRight ? "left" : "right");
+  const zone = killerSide === "pandava" ? "right" : "left";
   state.jungleVision[killerSide] = { zone, timer: 45 };
   if (p.side === killerSide) {
     setBanner(`River Wisp claimed! Full vision on ${zone.toUpperCase()} jungle (45s).`, 5);
@@ -526,8 +547,9 @@ function stepAlongPath(ent, path, reverse = false) {
   const dx = pt.x - ent.x;
   const dy = pt.y - ent.y;
   const d = Math.hypot(dx, dy);
-  if (d < 34) {
-    ent.wp += reverse ? -1 : 1;
+  if (d < 42) {
+    const next = ent.wp + (reverse ? -1 : 1);
+    if (next >= 0 && next < path.length) ent.wp = next;
     return false;
   }
   ent.x += (dx / d) * ent.spd * state.lastDt;
@@ -646,14 +668,48 @@ function useSkill(key, cd) {
   state.projectiles.push({ side: p.side, owner: p, x: p.x, y: p.y, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760, dmg: p.atk * 2.7, life: 1.1, color: "#ff4d6d" });
 }
 
-function botGoal(b) {
-  if (b.assignment === "jungle") {
+function updateBotRole(b, dt) {
+  const reverse = b.side === "kaurava";
+  const path = LANE_PATHS[b.lane] || LANE_PATHS.mid;
+
+  if (b.roleSlot === "jungle") {
     const homeZone = b.side === "pandava" ? "left" : "right";
     const camp = state.beasts.find((j) => j.zone === homeZone && j.alive);
-    if (camp) return { x: camp.homeX, y: camp.homeY, isBeast: camp };
+    if (camp) {
+      const dx = camp.homeX - b.x, dy = camp.homeY - b.y, d = Math.hypot(dx, dy) || 1;
+      if (d > b.range * 0.85) { b.x += (dx / d) * b.spd * 0.68 * dt; b.y += (dy / d) * b.spd * 0.68 * dt; }
+      else if (b.atkCd === 0) { camp.aggroTarget = b; applyDamage(camp, b.atk * 0.35, b.side, false, b); b.atkCd = 1.25; }
+      return;
+    }
   }
-  const path = LANE_PATHS[b.lane] || LANE_PATHS.mid;
-  return b.side === "pandava" ? path[path.length - 1] : path[0];
+
+  const target = nearestEnemy(b, b.range + 45, b.roleSlot === "jungle");
+  if (target) {
+    const dx = target.x - b.x, dy = target.y - b.y, d = Math.hypot(dx, dy) || 1;
+    if (d > b.range * 0.82) { b.x += (dx / d) * b.spd * 0.62 * dt; b.y += (dy / d) * b.spd * 0.62 * dt; }
+    else if (b.atkCd === 0) {
+      if (target.kind) target.aggroTarget = b;
+      applyDamage(target, b.atk * 0.3, b.side, false, b);
+      b.atkCd = 1.4;
+    }
+    return;
+  }
+
+  if (b.roleSlot === "roam") {
+    const midPt = path[1];
+    const dx = midPt.x - b.x, dy = midPt.y - b.y, d = Math.hypot(dx, dy) || 1;
+    if (d > 140) { b.x += (dx / d) * b.spd * 0.72 * dt; b.y += (dy / d) * b.spd * 0.72 * dt; return; }
+  }
+
+  const wpPt = path[Math.max(0, Math.min(path.length - 1, b.wp))];
+  const dx = wpPt.x - b.x, dy = wpPt.y - b.y, d = Math.hypot(dx, dy) || 1;
+  if (d < 48) {
+    const next = b.wp + (reverse ? -1 : 1);
+    if (next >= 0 && next < path.length) b.wp = next;
+  } else {
+    b.x += (dx / d) * b.spd * 0.64 * dt;
+    b.y += (dy / d) * b.spd * 0.64 * dt;
+  }
 }
 
 function update(dt) {
@@ -747,25 +803,15 @@ function update(dt) {
         b.hp = b.maxHp;
         b.x = c.x + (b.side === "pandava" ? 45 : -45);
         b.y = c.y + (b.side === "pandava" ? -30 : 30);
+        b.wp = b.side === "pandava" ? 1 : LANE_PATHS[b.lane].length - 2;
         b.departDelay = 0.5;
       }
       continue;
     }
     if (b.hp <= 0) { b.respawn = 9; continue; }
-    if (b.departDelay > 0) { b.departDelay -= dt; continue; }
-
-    const includeJungle = b.assignment === "jungle";
-    const target = nearestEnemy(b, b.range + 45, includeJungle);
-    const goal = target || botGoal(b);
-    const dx = goal.x - b.x, dy = goal.y - b.y, dist = Math.hypot(dx, dy) || 1;
-    const speedMult = b.assignment === "roam" ? 0.72 : 0.62;
-    if (dist > b.range * 0.8) { b.x += (dx / dist) * b.spd * speedMult * dt; b.y += (dy / dist) * b.spd * speedMult * dt; }
     b.atkCd = Math.max(0, b.atkCd - dt);
-    if (target && dist <= b.range + 30 && b.atkCd === 0) {
-      if (target.kind) target.aggroTarget = b;
-      applyDamage(target, b.atk * 0.3, b.side, false, b);
-      b.atkCd = 1.4;
-    }
+    if (b.departDelay > 0) { b.departDelay -= dt; continue; }
+    updateBotRole(b, dt);
   }
 
   for (const t of state.towers) {
@@ -950,7 +996,7 @@ function drawMiniMap() {
   }
 
   const dot = (wx, wy, r, col) => { m.fillStyle = col; m.beginPath(); m.arc((wx / WORLD.w) * mw, (wy / WORLD.h) * mh, r, 0, Math.PI * 2); m.fill(); };
-  for (const j of state.beasts) if (j.alive) dot(j.x, j.y, 2.5, j.color);
+  for (const j of state.beasts) if (j.alive) dot(j.x, j.y, j.isBuff ? 3.4 : 2.3, j.color);
   if (state.wisp.active) dot(state.wisp.x, state.wisp.y, 4.5, "#67e8f9");
   for (const t of state.towers) if (t.hp > 0) dot(t.x, t.y, 2.2, t.side === "pandava" ? "#93c5fd" : "#fca5a5");
   dot(state.cores.pandava.x, state.cores.pandava.y, 5, "#3b82f6");
@@ -993,6 +1039,29 @@ function drawCastle(c) {
   ctx.fillText(isP ? "BLUE" : "RED", 0, 4);
   ctx.restore();
   drawHpBar(c.x, c.y - 74, 96, c.hp / c.maxHp, isP ? "#60a5fa" : "#f87171");
+}
+
+function drawDebugOverlay() {
+  ctx.save();
+  // Mirror center crosshair
+  ctx.strokeStyle = "rgba(255,255,255,.22)";
+  ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.moveTo(WORLD.w / 2, 0); ctx.lineTo(WORLD.w / 2, WORLD.h);
+  ctx.moveTo(0, WORLD.h / 2); ctx.lineTo(WORLD.w, WORLD.h / 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (const j of state.beasts) {
+    ctx.fillStyle = "#fde047"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+    ctx.fillText(`${j.id} (${j.zone})`, j.homeX, j.homeY + 34);
+  }
+  for (const b of state.bots) {
+    if (b.respawn > 0) continue;
+    ctx.fillStyle = "#7ef9ff"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+    ctx.fillText(`[${b.roleSlot} wp:${b.wp}]`, b.x, b.y + 30);
+  }
+  ctx.restore();
 }
 
 function draw() {
@@ -1042,14 +1111,15 @@ function draw() {
   drawCastle(state.cores.kaurava);
 
   for (const j of state.beasts) {
-    ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = j.isBuff ? "rgba(253,224,71,.35)" : "rgba(255,255,255,.10)";
+    ctx.lineWidth = j.isBuff ? 2.2 : 1.5;
     ctx.beginPath(); ctx.arc(j.homeX, j.homeY, 64, 0, Math.PI * 2); ctx.stroke();
     if (!j.alive) continue;
     ctx.fillStyle = j.color; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(j.x, j.y, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(j.x, j.y, j.isBuff ? 20 : 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
-    ctx.fillText(j.name, j.x, j.y - 31);
-    drawHpBar(j.x, j.y - 25, 42, j.hp / j.maxHp, j.color);
+    ctx.fillText(j.name, j.x, j.y - 33);
+    drawHpBar(j.x, j.y - 27, 44, j.hp / j.maxHp, j.color);
   }
 
   if (state.wisp.active) {
@@ -1143,6 +1213,8 @@ function draw() {
     ctx.fillText(pop.text, pop.x, pop.y);
   }
   ctx.globalAlpha = 1;
+
+  if (state.debug) drawDebugOverlay();
 
   ctx.restore();
   drawMiniMap();
