@@ -35,14 +35,16 @@ const RIVER_WISP_SPOTS = {
   right: { x: 1940, y: 1200 }
 };
 
-const BEAST_POOL = [
-  { kind: "blue_buff", name: "Nila Wyrm", color: "#38bdf8", hp: 780, dmg: 34, atkRate: 1.35, range: 125 },
-  { kind: "red_buff", name: "Agni Boar", color: "#fb7185", hp: 840, dmg: 40, atkRate: 1.25, range: 120 },
+const BUFF_TEMPLATES = {
+  blue: { kind: "blue_buff", name: "Nila Wyrm", color: "#38bdf8", hp: 780, dmg: 34, atkRate: 1.35, range: 125 },
+  red: { kind: "red_buff", name: "Agni Boar", color: "#fb7185", hp: 840, dmg: 40, atkRate: 1.25, range: 120 }
+};
+
+const MINOR_BEAST_POOL = [
   { kind: "wolf", name: "Vana Hound", color: "#cbd5e1", hp: 540, dmg: 26, atkRate: 1.05, range: 110 },
   { kind: "sprite", name: "Aranya Drake", color: "#a3e635", hp: 620, dmg: 30, atkRate: 1.45, range: 195 }
 ];
 
-// Dedicated jungle pockets well away from lane corridors
 const LEFT_JUNGLE_ANCHORS = [
   { x: 860, y: 1320 },
   { x: 760, y: 820 }
@@ -54,30 +56,28 @@ const RIGHT_JUNGLE_ANCHORS = [
   { x: 2040, y: 1410 }
 ];
 
+function mirrorPoint(pt) {
+  return { x: WORLD.w - pt.x, y: WORLD.h - pt.y };
+}
+
 function buildTowers() {
   const specs = [
-    // Pandava (Blue)
     { id: "p_top_3", side: "pandava", lane: "top", x: 360, y: 1300 },
     { id: "p_top_2", side: "pandava", lane: "top", x: 360, y: 920 },
     { id: "p_top_1", side: "pandava", lane: "top", x: 360, y: 540 },
-
     { id: "p_mid_3", side: "pandava", lane: "mid", x: 730, y: 1448 },
     { id: "p_mid_2", side: "pandava", lane: "mid", x: 1030, y: 1294 },
     { id: "p_mid_1", side: "pandava", lane: "mid", x: 1320, y: 1144 },
-
     { id: "p_bot_3", side: "pandava", lane: "bot", x: 800, y: 1640 },
     { id: "p_bot_2", side: "pandava", lane: "bot", x: 1360, y: 1640 },
     { id: "p_bot_1", side: "pandava", lane: "bot", x: 1940, y: 1640 },
 
-    // Kaurava (Red)
     { id: "k_top_3", side: "kaurava", lane: "top", x: 2400, y: 360 },
     { id: "k_top_2", side: "kaurava", lane: "top", x: 1840, y: 360 },
     { id: "k_top_1", side: "kaurava", lane: "top", x: 1260, y: 360 },
-
     { id: "k_mid_3", side: "kaurava", lane: "mid", x: 2470, y: 552 },
     { id: "k_mid_2", side: "kaurava", lane: "mid", x: 2170, y: 706 },
     { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1880, y: 856 },
-
     { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2840, y: 700 },
     { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2840, y: 1080 },
     { id: "k_bot_1", side: "kaurava", lane: "bot", x: 2840, y: 1460 }
@@ -85,26 +85,41 @@ function buildTowers() {
   return specs.map((t) => ({ ...t, hp: 1600, maxHp: 1600, range: 260, dmg: 75, cd: 0 }));
 }
 
+function makeBeast(id, zone, tpl, anchor) {
+  return {
+    id,
+    zone,
+    ...tpl,
+    homeX: anchor.x,
+    homeY: anchor.y,
+    x: anchor.x,
+    y: anchor.y,
+    maxHp: tpl.hp,
+    alive: true,
+    respawn: 0,
+    atkCd: 0,
+    leashRadius: 230,
+    aggroTarget: null
+  };
+}
+
 function rollJungleBeasts() {
-  const pickRandom = (anchors, zone) => anchors.map((a, idx) => {
-    const tpl = BEAST_POOL[Math.floor(Math.random() * BEAST_POOL.length)];
-    return {
-      id: `${zone}_${idx}`,
-      zone,
-      ...tpl,
-      homeX: a.x,
-      homeY: a.y,
-      x: a.x,
-      y: a.y,
-      maxHp: tpl.hp,
-      alive: true,
-      respawn: 0,
-      atkCd: 0,
-      leashRadius: 230,
-      aggroTarget: null
-    };
-  });
-  return [...pickRandom(LEFT_JUNGLE_ANCHORS, "left"), ...pickRandom(RIGHT_JUNGLE_ANCHORS, "right")];
+  const flipBuffs = Math.random() < 0.5;
+  const leftBuffTpl = flipBuffs ? BUFF_TEMPLATES.red : BUFF_TEMPLATES.blue;
+  const rightBuffTpl = flipBuffs ? BUFF_TEMPLATES.blue : BUFF_TEMPLATES.red;
+  const minorLeft = MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
+  const minorRightA = MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
+  const minorRightB = MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
+
+  const leftMirroredToRight = mirrorPoint(LEFT_JUNGLE_ANCHORS[0]);
+
+  return [
+    makeBeast("left_0", "left", leftBuffTpl, LEFT_JUNGLE_ANCHORS[0]),
+    makeBeast("left_1", "left", minorLeft, LEFT_JUNGLE_ANCHORS[1]),
+    makeBeast("right_0", "right", rightBuffTpl, leftMirroredToRight),
+    makeBeast("right_1", "right", minorRightA, RIGHT_JUNGLE_ANCHORS[1]),
+    makeBeast("right_2", "right", minorRightB, RIGHT_JUNGLE_ANCHORS[2])
+  ];
 }
 
 const state = {
@@ -145,20 +160,18 @@ const state = {
   airavat: { alive: true, hp: 1900, maxHp: 1900, respawnTimer: 0, x: BOSS_ALCOVES.airavat.x, y: BOSS_ALCOVES.airavat.y },
   kaaliya: { alive: true, hp: 2100, maxHp: 2100, respawnTimer: 0, x: BOSS_ALCOVES.kaaliya.x, y: BOSS_ALCOVES.kaaliya.y },
   buffs: {
-    pandava: { trueDmgTimer: 0, shield: 0 },
-    kaurava: { trueDmgTimer: 0, shield: 0 }
+    pandava: { trueDmgTimer: 0, shield: 0, jungleBuff: null, jungleBuffTimer: 0 },
+    kaurava: { trueDmgTimer: 0, shield: 0, jungleBuff: null, jungleBuffTimer: 0 }
   },
   cores: {
     pandava: { side: "pandava", x: 360, y: 1640, hp: 6000, maxHp: 6000, cd: 0 },
     kaurava: { side: "kaurava", x: 2840, y: 360, hp: 6000, maxHp: 6000, cd: 0 }
   },
   bushes: [
-    // Inner jungle flank bushes (clear of lane centers)
     { x: 1180, y: 1260, r: 58 },
     { x: 2020, y: 740, r: 58 },
     { x: 1520, y: 500, r: 54 },
     { x: 1680, y: 1500, r: 54 },
-    // Dota-style outer border bushes tucked outside the lane roads
     { x: 135, y: 1000, r: 54 },
     { x: 1600, y: 135, r: 54 },
     { x: 3065, y: 1000, r: 54 },
@@ -213,6 +226,14 @@ function roleStats(role) {
     case "Mage": return { hp: 1000, spd: 255, atk: 90, range: 310 };
     default: return { hp: 1160, spd: 260, atk: 80, range: 220 };
   }
+}
+
+function assignmentForRole(role, idx) {
+  if (role === "Assassin") return "jungle";
+  if (role === "Tank") return "roam";
+  if (role === "MM") return "bot";
+  if (role === "Mage") return "mid";
+  return idx % 2 === 0 ? "top" : "mid";
 }
 
 function createUI() {
@@ -371,13 +392,13 @@ function showHeroPicker() {
   });
 }
 
-function makeHeroEntity(hero, side, x, y, lane) {
+function makeHeroEntity(hero, side, x, y, lane, assignment) {
   const st = roleStats(hero.role);
   return {
-    ...hero, side, lane, x, y,
+    ...hero, side, lane, assignment, x, y,
     hp: st.hp, maxHp: st.hp, spd: st.spd, atk: st.atk, range: st.range,
     facingX: side === "pandava" ? 0.8 : -0.8, facingY: side === "pandava" ? -0.6 : 0.6,
-    respawn: 0, atkCd: 0, ichchaReady: hero.id === "bhishma"
+    respawn: 0, atkCd: 0, departDelay: 0.7, ichchaReady: hero.id === "bhishma"
   };
 }
 
@@ -386,28 +407,31 @@ function startMatch() {
   state.ui.style.display = "block";
   const side = state.playerSide;
   const enemySide = side === "pandava" ? "kaurava" : "pandava";
-  const startPos = side === "pandava" ? { x: 480, y: 1560 } : { x: 2720, y: 440 };
-  state.player = makeHeroEntity(state.selectedHero, side, startPos.x, startPos.y, "mid");
+  const pCore = state.cores[side];
+  const eCore = state.cores[enemySide];
+
+  state.player = makeHeroEntity(state.selectedHero, side, pCore.x + (side === "pandava" ? 55 : -55), pCore.y + (side === "pandava" ? -35 : 35), "mid", "mid");
+  state.player.departDelay = 0;
 
   const pool = HERO_ROSTER.filter((h) => h.id !== state.selectedHero.id);
-  const slots = [
-    { side, lane: "top", x: 360, y: 1120 },
-    { side, lane: "bot", x: 1080, y: 1640 },
-    { side, lane: "mid", x: 860, y: 1380 },
-    { side, lane: "top", x: 360, y: 680 },
-    { side: enemySide, lane: "mid", x: 2340, y: 620 },
-    { side: enemySide, lane: "top", x: 2120, y: 360 },
-    { side: enemySide, lane: "bot", x: 2840, y: 920 },
-    { side: enemySide, lane: "mid", x: 2560, y: 500 },
-    { side: enemySide, lane: "bot", x: 2840, y: 1320 }
+  const slotDefs = [
+    { side, lane: "top" }, { side, lane: "bot" }, { side, lane: "mid" }, { side, lane: "top" },
+    { side: enemySide, lane: "mid" }, { side: enemySide, lane: "top" }, { side: enemySide, lane: "bot" },
+    { side: enemySide, lane: "mid" }, { side: enemySide, lane: "bot" }
   ];
-  state.bots = slots.map((slot, idx) => {
+  state.bots = slotDefs.map((slot, idx) => {
     const h = pool[idx % pool.length];
-    return makeHeroEntity(h, slot.side, slot.x, slot.y, slot.lane);
+    const base = slot.side === "pandava" ? pCore : eCore;
+    const offsetAngle = (idx * Math.PI * 2) / 5;
+    const bx = base.x + Math.cos(offsetAngle) * 42;
+    const by = base.y + Math.sin(offsetAngle) * 42;
+    const bot = makeHeroEntity(h, slot.side, bx, by, slot.lane, assignmentForRole(h.role, idx));
+    bot.departDelay = 0.6 + (idx % 5) * 0.25;
+    return bot;
   });
 
   queueWave();
-  setBanner("Locked baseline: 2L/3R camps · Clean bushes · 18 towers.", 3.5);
+  setBanner("Allies & enemies spawn at Core · Mirrored buffs active.", 3.5);
   state.started = true;
 }
 
@@ -467,6 +491,19 @@ function claimWispVision(killerSide) {
   }
 }
 
+function grantBeastBuff(beast, killerSide) {
+  if (!state.buffs[killerSide]) return;
+  if (beast.kind === "blue_buff") {
+    state.buffs[killerSide].jungleBuff = "BLUE";
+    state.buffs[killerSide].jungleBuffTimer = 75;
+    if (state.player.side === killerSide) setBanner("Nila Wyrm slain: Blue Buff (faster cooldowns).", 3.5);
+  } else if (beast.kind === "red_buff") {
+    state.buffs[killerSide].jungleBuff = "RED";
+    state.buffs[killerSide].jungleBuffTimer = 75;
+    if (state.player.side === killerSide) setBanner("Agni Boar slain: Red Buff (bonus strike dmg).", 3.5);
+  }
+}
+
 function triggerKaaliyaSiege(chosenLane) {
   const lane = LANES.includes(chosenLane) ? chosenLane : "mid";
   document.getElementById("lanePicker").style.display = "none";
@@ -510,6 +547,9 @@ function callMinionAggro(side, x, y, attackerTarget) {
 function applyDamage(target, amount, attackerSide, isTrue = false, attackerEntity = null) {
   if (!target || target.hp <= 0) return;
   let dmg = amount;
+  if (attackerSide && state.buffs[attackerSide]?.jungleBuff === "RED" && !isTrue) {
+    dmg += 14;
+  }
   if (!isTrue && target.side && state.buffs[target.side]?.shield > 0) {
     const absorbed = Math.min(state.buffs[target.side].shield, dmg);
     state.buffs[target.side].shield -= absorbed;
@@ -525,6 +565,9 @@ function applyDamage(target, amount, attackerSide, isTrue = false, attackerEntit
   }
   if (target.type === "minion" && attackerEntity) {
     callMinionAggro(target.side, target.x, target.y, attackerEntity);
+  }
+  if (target.kind && target.hp <= 0 && attackerSide && attackerSide !== "neutral") {
+    grantBeastBuff(target, attackerSide);
   }
   if (target.id === "bhishma" && target.ichchaReady && target.hp <= 0) {
     target.ichchaReady = false;
@@ -560,7 +603,8 @@ function nearestEnemy(actor, maxDist = 450, includeJungle = false) {
 function useAttack() {
   const p = state.player;
   if (!p || p.respawn > 0 || state.cds.atk > 0) return;
-  state.cds.atk = state.maxCds.atk;
+  const cdr = state.buffs[p.side]?.jungleBuff === "BLUE" ? 0.78 : 1;
+  state.cds.atk = state.maxCds.atk * cdr;
   const target = nearestEnemy(p, p.range + 75, true);
   let dx = p.facingX, dy = p.facingY;
   if (target) {
@@ -581,7 +625,8 @@ function useAttack() {
 function useSkill(key, cd) {
   const p = state.player;
   if (!p || p.respawn > 0 || state.cds[key] > 0) return;
-  state.cds[key] = cd;
+  const cdr = state.buffs[p.side]?.jungleBuff === "BLUE" ? 0.78 : 1;
+  state.cds[key] = cd * cdr;
   if (key === "s2") {
     const dash = p.role === "Assassin" ? 235 : 185;
     p.x = Math.max(90, Math.min(WORLD.w - 90, p.x + p.facingX * dash));
@@ -599,6 +644,16 @@ function useSkill(key, cd) {
   state.effects.push({ x: p.x + p.facingX * 130, y: p.y + p.facingY * 130, r: 24, maxR: 145, color: "#ff5959", life: 0.45 });
   const ang = Math.atan2(p.facingY, p.facingX);
   state.projectiles.push({ side: p.side, owner: p, x: p.x, y: p.y, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760, dmg: p.atk * 2.7, life: 1.1, color: "#ff4d6d" });
+}
+
+function botGoal(b) {
+  if (b.assignment === "jungle") {
+    const homeZone = b.side === "pandava" ? "left" : "right";
+    const camp = state.beasts.find((j) => j.zone === homeZone && j.alive);
+    if (camp) return { x: camp.homeX, y: camp.homeY, isBeast: camp };
+  }
+  const path = LANE_PATHS[b.lane] || LANE_PATHS.mid;
+  return b.side === "pandava" ? path[path.length - 1] : path[0];
 }
 
 function update(dt) {
@@ -628,19 +683,25 @@ function update(dt) {
       state.jungleVision[side].timer = Math.max(0, state.jungleVision[side].timer - dt);
       if (state.jungleVision[side].timer === 0) state.jungleVision[side].zone = null;
     }
+    const bf = state.buffs[side];
+    bf.trueDmgTimer = Math.max(0, bf.trueDmgTimer - dt);
+    if (bf.jungleBuffTimer > 0) {
+      bf.jungleBuffTimer = Math.max(0, bf.jungleBuffTimer - dt);
+      if (bf.jungleBuffTimer === 0) bf.jungleBuff = null;
+    }
   }
 
   for (const k of Object.keys(state.cds)) state.cds[k] = Math.max(0, state.cds[k] - dt);
-  for (const side of ["pandava", "kaurava"]) state.buffs[side].trueDmgTimer = Math.max(0, state.buffs[side].trueDmgTimer - dt);
   if (!state.airavat.alive && (state.airavat.respawnTimer -= dt) <= 0) { state.airavat.alive = true; state.airavat.hp = state.airavat.maxHp; }
   if (!state.kaaliya.alive && (state.kaaliya.respawnTimer -= dt) <= 0) { state.kaaliya.alive = true; state.kaaliya.hp = state.kaaliya.maxHp; }
 
   const p = state.player;
   if (p.respawn > 0) {
     if ((p.respawn -= dt) <= 0) {
+      const c = state.cores[p.side];
       p.hp = p.maxHp;
-      p.x = p.side === "pandava" ? 480 : 2720;
-      p.y = p.side === "pandava" ? 1560 : 440;
+      p.x = c.x + (p.side === "pandava" ? 55 : -55);
+      p.y = c.y + (p.side === "pandava" ? -35 : 35);
     }
   } else {
     let mx = state.joy.dx, my = state.joy.dy;
@@ -681,20 +742,29 @@ function update(dt) {
 
   for (const b of state.bots) {
     if (b.respawn > 0) {
-      if ((b.respawn -= dt) <= 0) { b.hp = b.maxHp; b.x = b.side === "pandava" ? 480 : 2720; b.y = b.side === "pandava" ? 1560 : 440; }
+      if ((b.respawn -= dt) <= 0) {
+        const c = state.cores[b.side];
+        b.hp = b.maxHp;
+        b.x = c.x + (b.side === "pandava" ? 45 : -45);
+        b.y = c.y + (b.side === "pandava" ? -30 : 30);
+        b.departDelay = 0.5;
+      }
       continue;
     }
     if (b.hp <= 0) { b.respawn = 9; continue; }
-    // Bots only fight lane targets (never pull jungle camps randomly)
-    const target = nearestEnemy(b, b.range + 40, false);
-    const path = LANE_PATHS[b.lane] || LANE_PATHS.mid;
-    const goal = target ? target : (b.side === "pandava" ? path[path.length - 1] : path[0]);
+    if (b.departDelay > 0) { b.departDelay -= dt; continue; }
+
+    const includeJungle = b.assignment === "jungle";
+    const target = nearestEnemy(b, b.range + 45, includeJungle);
+    const goal = target || botGoal(b);
     const dx = goal.x - b.x, dy = goal.y - b.y, dist = Math.hypot(dx, dy) || 1;
-    if (dist > b.range * 0.85) { b.x += (dx / dist) * b.spd * 0.62 * dt; b.y += (dy / dist) * b.spd * 0.62 * dt; }
+    const speedMult = b.assignment === "roam" ? 0.72 : 0.62;
+    if (dist > b.range * 0.8) { b.x += (dx / dist) * b.spd * speedMult * dt; b.y += (dy / dist) * b.spd * speedMult * dt; }
     b.atkCd = Math.max(0, b.atkCd - dt);
-    if (target && dist <= b.range + 25 && b.atkCd === 0) {
-      applyDamage(target, b.atk * 0.28, b.side, false, b);
-      b.atkCd = 1.45;
+    if (target && dist <= b.range + 30 && b.atkCd === 0) {
+      if (target.kind) target.aggroTarget = b;
+      applyDamage(target, b.atk * 0.3, b.side, false, b);
+      b.atkCd = 1.4;
     }
   }
 
@@ -830,7 +900,9 @@ function update(dt) {
   document.getElementById("pCore").textContent = Math.max(0, Math.round(state.cores.pandava.hp));
   document.getElementById("kCore").textContent = Math.max(0, Math.round(state.cores.kaurava.hp));
   const buff = state.buffs[p.side];
-  document.getElementById("buffBadge").textContent = buff.trueDmgTimer > 0 ? `AIRAVAT ${Math.ceil(buff.trueDmgTimer)}s · SHD ${Math.round(buff.shield)}` : "";
+  const jBuffStr = buff.jungleBuff ? `${buff.jungleBuff} ${Math.ceil(buff.jungleBuffTimer)}s` : "";
+  const aBuffStr = buff.trueDmgTimer > 0 ? `AIRAVAT ${Math.ceil(buff.trueDmgTimer)}s · SHD ${Math.round(buff.shield)}` : "";
+  document.getElementById("buffBadge").textContent = [jBuffStr, aBuffStr].filter(Boolean).join(" · ");
   const vis = state.jungleVision[p.side];
   document.getElementById("visionBadge").textContent = vis.timer > 0 ? `VIS:${vis.zone.toUpperCase()} ${Math.ceil(vis.timer)}s` : "";
   document.getElementById("coreMode").textContent = multiActive ? "CORE MULTI-TARGET" : "";
@@ -891,13 +963,9 @@ function drawMiniMap() {
 function drawRockPocket(alc, fillColor, rimColor) {
   ctx.save();
   ctx.translate(alc.x, alc.y);
-  ctx.fillStyle = fillColor;
-  ctx.strokeStyle = rimColor;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, alc.rx, alc.ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  ctx.fillStyle = fillColor; ctx.strokeStyle = rimColor; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(0, 0, alc.rx, alc.ry, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 
@@ -961,7 +1029,6 @@ function draw() {
     ctx.strokeStyle = "#635237"; ctx.lineWidth = 66; ctx.stroke();
   }
 
-  // Rock pockets for A & K
   drawRockPocket(BOSS_ALCOVES.airavat, "rgba(34,48,40,.88)", "#4ade80");
   drawRockPocket(BOSS_ALCOVES.kaaliya, "rgba(52,26,28,.88)", "#ef4444");
 
@@ -974,7 +1041,6 @@ function draw() {
   drawCastle(state.cores.pandava);
   drawCastle(state.cores.kaurava);
 
-  // Camp rings + jungle beasts
   for (const j of state.beasts) {
     ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(j.homeX, j.homeY, 64, 0, Math.PI * 2); ctx.stroke();
