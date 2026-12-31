@@ -4,32 +4,101 @@ import { HERO_ROSTER } from "./heroes.js";
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const WORLD = { w: 2000, h: 1400 };
+const WORLD = { w: 2800, h: 1800 };
 const LANES = ["top", "mid", "bot"];
 
-// True MOBA geometry: perpendicular Top (left+top), perpendicular Bot (bottom+right), straight diagonal Mid
 const LANE_PATHS = {
   mid: [
-    { x: 240, y: 1160 },
-    { x: 1000, y: 700 },
-    { x: 1760, y: 240 }
+    { x: 320, y: 1480 },
+    { x: 1400, y: 900 },
+    { x: 2480, y: 320 }
   ],
   top: [
-    { x: 240, y: 1160 },
-    { x: 240, y: 240 },
-    { x: 1760, y: 240 }
+    { x: 320, y: 1480 },
+    { x: 320, y: 320 },
+    { x: 2480, y: 320 }
   ],
   bot: [
-    { x: 240, y: 1160 },
-    { x: 1760, y: 1160 },
-    { x: 1760, y: 240 }
+    { x: 320, y: 1480 },
+    { x: 2480, y: 1480 },
+    { x: 2480, y: 320 }
   ]
 };
 
 const BOSS_ALCOVES = {
-  airavat: { x: 520, y: 340, r: 92, label: "AIRAVAT" },
-  kaaliya: { x: 520, y: 1060, r: 92, label: "KAALIYA" }
+  airavat: { x: 520, y: 360, r: 125, startAng: 0, endAng: Math.PI * 0.55, label: "AIRAVAT" },
+  kaaliya: { x: 2280, y: 1440, r: 125, startAng: Math.PI, endAng: Math.PI * 1.55, label: "KAALIYA" }
 };
+
+const RIVER_WISP_SPOTS = {
+  left: { x: 1080, y: 740 },
+  right: { x: 1720, y: 1060 }
+};
+
+const BEAST_POOL = [
+  { kind: "blue_buff", name: "Nila Wyrm", color: "#38bdf8", hp: 760, dmg: 34, atkRate: 1.35, range: 130 },
+  { kind: "red_buff", name: "Agni Boar", color: "#fb7185", hp: 820, dmg: 40, atkRate: 1.25, range: 125 },
+  { kind: "wolf", name: "Vana Hound", color: "#cbd5e1", hp: 520, dmg: 26, atkRate: 1.05, range: 115 },
+  { kind: "sprite", name: "Aranya Drake", color: "#a3e635", hp: 610, dmg: 30, atkRate: 1.45, range: 210 }
+];
+
+const LEFT_JUNGLE_ANCHORS = [
+  { x: 760, y: 1240 },
+  { x: 560, y: 820 }
+];
+
+const RIGHT_JUNGLE_ANCHORS = [
+  { x: 2040, y: 560 },
+  { x: 2260, y: 980 },
+  { x: 1860, y: 1280 }
+];
+
+function buildTowers() {
+  const specs = [
+    { id: "p_top_3", side: "pandava", lane: "top", x: 320, y: 1160 },
+    { id: "p_top_2", side: "pandava", lane: "top", x: 320, y: 780 },
+    { id: "p_top_1", side: "pandava", lane: "top", x: 320, y: 440 },
+    { id: "p_mid_3", side: "pandava", lane: "mid", x: 660, y: 1298 },
+    { id: "p_mid_2", side: "pandava", lane: "mid", x: 960, y: 1137 },
+    { id: "p_mid_1", side: "pandava", lane: "mid", x: 1190, y: 1013 },
+    { id: "p_bot_3", side: "pandava", lane: "bot", x: 720, y: 1480 },
+    { id: "p_bot_2", side: "pandava", lane: "bot", x: 1240, y: 1480 },
+    { id: "p_bot_1", side: "pandava", lane: "bot", x: 1780, y: 1480 },
+
+    { id: "k_top_3", side: "kaurava", lane: "top", x: 2080, y: 320 },
+    { id: "k_top_2", side: "kaurava", lane: "top", x: 1560, y: 320 },
+    { id: "k_top_1", side: "kaurava", lane: "top", x: 1020, y: 320 },
+    { id: "k_mid_3", side: "kaurava", lane: "mid", x: 2140, y: 502 },
+    { id: "k_mid_2", side: "kaurava", lane: "mid", x: 1840, y: 663 },
+    { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1610, y: 787 },
+    { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2480, y: 640 },
+    { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2480, y: 1020 },
+    { id: "k_bot_1", side: "kaurava", lane: "bot", x: 2480, y: 1320 }
+  ];
+  return specs.map((t) => ({ ...t, hp: 1600, maxHp: 1600, range: 260, dmg: 75, cd: 0 }));
+}
+
+function rollJungleBeasts() {
+  const pickRandom = (anchors, zone) => anchors.map((a, idx) => {
+    const tpl = BEAST_POOL[Math.floor(Math.random() * BEAST_POOL.length)];
+    return {
+      id: `${zone}_${idx}`,
+      zone,
+      ...tpl,
+      homeX: a.x,
+      homeY: a.y,
+      x: a.x,
+      y: a.y,
+      maxHp: tpl.hp,
+      alive: true,
+      respawn: 0,
+      atkCd: 0,
+      leashRadius: 300,
+      aggroTarget: null
+    };
+  });
+  return [...pickRandom(LEFT_JUNGLE_ANCHORS, "left"), ...pickRandom(RIGHT_JUNGLE_ANCHORS, "right")];
+}
 
 const state = {
   started: false,
@@ -43,34 +112,50 @@ const state = {
   bannerTimer: 0,
   player: null,
   bots: [],
+  towers: buildTowers(),
+  beasts: rollJungleBeasts(),
+  wisp: {
+    active: false,
+    sideSpot: "left",
+    nextSpawnSec: 180,
+    spawnCount: 0,
+    x: RIVER_WISP_SPOTS.left.x,
+    y: RIVER_WISP_SPOTS.left.y,
+    hp: 650,
+    maxHp: 650
+  },
+  jungleVision: {
+    pandava: { zone: null, timer: 0 },
+    kaurava: { zone: null, timer: 0 }
+  },
   units: [],
+  spawnQueue: [],
   projectiles: [],
   effects: [],
+  popups: [],
   snakes: [],
   kaaliyaSiege: null,
-  airavat: { alive: true, hp: 1600, maxHp: 1600, respawnTimer: 0, x: BOSS_ALCOVES.airavat.x, y: BOSS_ALCOVES.airavat.y },
-  kaaliya: { alive: true, hp: 1800, maxHp: 1800, respawnTimer: 0, x: BOSS_ALCOVES.kaaliya.x, y: BOSS_ALCOVES.kaaliya.y },
+  airavat: { alive: true, hp: 1900, maxHp: 1900, respawnTimer: 0, x: BOSS_ALCOVES.airavat.x, y: BOSS_ALCOVES.airavat.y },
+  kaaliya: { alive: true, hp: 2100, maxHp: 2100, respawnTimer: 0, x: BOSS_ALCOVES.kaaliya.x, y: BOSS_ALCOVES.kaaliya.y },
   buffs: {
     pandava: { trueDmgTimer: 0, shield: 0 },
     kaurava: { trueDmgTimer: 0, shield: 0 }
   },
   cores: {
-    pandava: { side: "pandava", x: 240, y: 1160, hp: 5000, maxHp: 5000, cd: 0 },
-    kaurava: { side: "kaurava", x: 1760, y: 240, hp: 5000, maxHp: 5000, cd: 0 }
+    pandava: { side: "pandava", x: 320, y: 1480, hp: 6000, maxHp: 6000, cd: 0 },
+    kaurava: { side: "kaurava", x: 2480, y: 320, hp: 6000, maxHp: 6000, cd: 0 }
   },
   bushes: [
-    // Inner lane & river bushes
-    { x: 760, y: 840, r: 56 },
-    { x: 1240, y: 560, r: 56 },
-    { x: 820, y: 240, r: 54 },
-    { x: 1180, y: 1160, r: 54 },
-    // Dota-style outer border bushes before the stone wall
-    { x: 120, y: 700, r: 52 },
-    { x: 1000, y: 115, r: 52 },
-    { x: 1880, y: 700, r: 52 },
-    { x: 1000, y: 1285, r: 52 }
+    { x: 1060, y: 1120, r: 68 },
+    { x: 1740, y: 680, r: 68 },
+    { x: 1220, y: 320, r: 64 },
+    { x: 1580, y: 1480, r: 64 },
+    { x: 140, y: 900, r: 62 },
+    { x: 1400, y: 125, r: 62 },
+    { x: 2660, y: 900, r: 62 },
+    { x: 1400, y: 1675, r: 62 }
   ],
-  waveTimer: 2,
+  waveTimer: 1.5,
   lastDt: 0.016,
   keys: {},
   joy: { active: false, id: null, bx: 0, by: 0, dx: 0, dy: 0 },
@@ -88,6 +173,10 @@ function setBanner(text, sec = 4) {
   state.bannerTimer = sec;
 }
 
+function addPopup(x, y, text, color = "#fff3c4") {
+  state.popups.push({ x, y, text, color, life: 0.75 });
+}
+
 function resize() {
   state.vw = window.innerWidth;
   state.vh = window.innerHeight;
@@ -102,14 +191,18 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
+function getZoom(vw, vh) {
+  return Math.max(0.55, Math.min(0.88, Math.min(vw / 1450, vh / 860)));
+}
+
 function roleStats(role) {
   switch (role) {
-    case "MM": return { hp: 980, spd: 245, atk: 90, range: 320 };
-    case "Warrior": return { hp: 1280, spd: 235, atk: 78, range: 145 };
-    case "Tank": return { hp: 1700, spd: 215, atk: 60, range: 130 };
-    case "Assassin": return { hp: 1040, spd: 265, atk: 98, range: 140 };
-    case "Mage": return { hp: 960, spd: 230, atk: 84, range: 280 };
-    default: return { hp: 1120, spd: 235, atk: 76, range: 200 };
+    case "MM": return { hp: 1020, spd: 265, atk: 95, range: 350 };
+    case "Warrior": return { hp: 1340, spd: 255, atk: 84, range: 155 };
+    case "Tank": return { hp: 1780, spd: 235, atk: 65, range: 140 };
+    case "Assassin": return { hp: 1080, spd: 285, atk: 104, range: 150 };
+    case "Mage": return { hp: 1000, spd: 250, atk: 90, range: 310 };
+    default: return { hp: 1160, spd: 255, atk: 80, range: 220 };
   }
 }
 
@@ -127,16 +220,17 @@ function createUI() {
     <div id="topBar" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);
       background:rgba(12,15,24,.9);border:1px solid rgba(212,160,23,.72);padding:6px 14px;
       border-radius:999px;font-size:12px;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45);">
-      <span id="clock">00:00</span> · Blue <span id="pCore">5000</span> | Red <span id="kCore">5000</span>
+      <span id="clock">00:00</span> · Blue <span id="pCore">6000</span> | Red <span id="kCore">6000</span>
       <span id="buffBadge" style="margin-left:8px;color:#7ef9ff;"></span>
+      <span id="visionBadge" style="margin-left:8px;color:#a3e635;"></span>
       <span id="coreMode" style="margin-left:8px;color:#ffd166;"></span>
     </div>
-    <canvas id="miniMap" width="176" height="120" style="position:fixed;top:10px;right:14px;
-      width:176px;height:120px;background:rgba(11,18,16,.92);border:1.5px solid rgba(212,160,23,.8);
+    <canvas id="miniMap" width="196" height="126" style="position:fixed;top:10px;right:14px;
+      width:196px;height:126px;background:rgba(11,18,16,.92);border:1.5px solid rgba(212,160,23,.8);
       border-radius:8px;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.55);"></canvas>
     <div id="banner" style="position:fixed;top:46px;left:50%;transform:translateX(-50%);
       background:rgba(24,18,8,.94);border:1px solid #d4a017;padding:6px 14px;border-radius:8px;
-      font-size:12px;display:none;text-align:center;max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+      font-size:12px;display:none;text-align:center;max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
     <div id="lanePicker" style="position:fixed;inset:0;background:rgba(0,0,0,.76);
       display:none;align-items:center;justify-content:center;pointer-events:auto;">
       <div style="background:#121622;border:1.5px solid #d4a017;padding:18px;border-radius:12px;text-align:center;">
@@ -176,7 +270,8 @@ function createUI() {
   state.miniCanvas.addEventListener("click", () => {
     const aStatus = state.airavat.alive ? "UP" : `${Math.ceil(state.airavat.respawnTimer)}s`;
     const kStatus = state.kaaliya.alive ? "UP" : `${Math.ceil(state.kaaliya.respawnTimer)}s`;
-    setBanner(`Airavat: ${aStatus} · Kaaliya: ${kStatus}`, 3.5);
+    const wStatus = state.wisp.active ? `${state.wisp.sideSpot.toUpperCase()} LIVE` : `next ${Math.max(0, Math.ceil(state.wisp.nextSpawnSec - state.timeSec))}s`;
+    setBanner(`Airavat: ${aStatus} · Kaaliya: ${kStatus} · Wisp: ${wStatus}`, 3.8);
   });
 
   wrap.querySelectorAll(".laneBtn").forEach((btn) => {
@@ -282,41 +377,84 @@ function startMatch() {
   state.ui.style.display = "block";
   const side = state.playerSide;
   const enemySide = side === "pandava" ? "kaurava" : "pandava";
-  const startPos = side === "pandava" ? { x: 310, y: 1110 } : { x: 1690, y: 290 };
+  const startPos = side === "pandava" ? { x: 420, y: 1410 } : { x: 2380, y: 390 };
   state.player = makeHeroEntity(state.selectedHero, side, startPos.x, startPos.y, "mid");
 
-  // 5v5 draft spread across lanes so bots don't pile up on frame 1
   const pool = HERO_ROSTER.filter((h) => h.id !== state.selectedHero.id);
   const slots = [
-    { side, lane: "top", x: 240, y: 820 },
-    { side, lane: "bot", x: 760, y: 1160 },
-    { side, lane: "mid", x: 520, y: 990 },
-    { side, lane: "top", x: 240, y: 560 },
-    { side: enemySide, lane: "mid", x: 1460, y: 420 },
-    { side: enemySide, lane: "top", x: 1320, y: 240 },
-    { side: enemySide, lane: "bot", x: 1760, y: 740 },
-    { side: enemySide, lane: "mid", x: 1580, y: 350 },
-    { side: enemySide, lane: "bot", x: 1760, y: 980 }
+    { side, lane: "top", x: 320, y: 1020 },
+    { side, lane: "bot", x: 960, y: 1480 },
+    { side, lane: "mid", x: 760, y: 1245 },
+    { side, lane: "top", x: 320, y: 620 },
+    { side: enemySide, lane: "mid", x: 2040, y: 555 },
+    { side: enemySide, lane: "top", x: 1840, y: 320 },
+    { side: enemySide, lane: "bot", x: 2480, y: 880 },
+    { side: enemySide, lane: "mid", x: 2220, y: 460 },
+    { side: enemySide, lane: "bot", x: 2480, y: 1220 }
   ];
   state.bots = slots.map((slot, idx) => {
     const h = pool[idx % pool.length];
     return makeHeroEntity(h, slot.side, slot.x, slot.y, slot.lane);
   });
 
-  spawnWave();
-  setBanner("Kakabhushundi: All timelines canon. Airavat top-left · Kaaliya bottom-left.");
+  queueWave();
+  setBanner("Minion waves, 2L/3R jungle beasts & 3m alternating River Wisp active.");
   state.started = true;
 }
 
-function spawnWave() {
+function queueWave() {
   for (const lane of LANES) {
     const path = LANE_PATHS[lane];
     const pStart = path[0];
     const kStart = path[path.length - 1];
     for (let i = 0; i < 3; i++) {
-      state.units.push({ side: "pandava", type: "minion", lane, wp: 1, x: pStart.x - i * 18, y: pStart.y + i * 14, hp: 230, maxHp: 230, spd: 118, dmg: 20, atkCd: 0 });
-      state.units.push({ side: "kaurava", type: "minion", lane, wp: path.length - 2, x: kStart.x + i * 18, y: kStart.y - i * 14, hp: 230, maxHp: 230, spd: 118, dmg: 20, atkCd: 0 });
+      const ranged = i === 2;
+      state.spawnQueue.push({
+        delay: i * 0.32,
+        unit: {
+          side: "pandava", type: "minion", ranged, lane, wp: 1,
+          x: pStart.x, y: pStart.y, hp: ranged ? 190 : 265, maxHp: ranged ? 190 : 265,
+          spd: ranged ? 118 : 130, dmg: ranged ? 28 : 20, range: ranged ? 220 : 88,
+          atkCd: 0, atkRate: ranged ? 1.35 : 1.0, aggroTarget: null, leashTimer: 0
+        }
+      });
+      state.spawnQueue.push({
+        delay: i * 0.32,
+        unit: {
+          side: "kaurava", type: "minion", ranged, lane, wp: path.length - 2,
+          x: kStart.x, y: kStart.y, hp: ranged ? 190 : 265, maxHp: ranged ? 190 : 265,
+          spd: ranged ? 118 : 130, dmg: ranged ? 28 : 20, range: ranged ? 220 : 88,
+          atkCd: 0, atkRate: ranged ? 1.35 : 1.0, aggroTarget: null, leashTimer: 0
+        }
+      });
     }
+  }
+}
+
+function spawnRiverWisp() {
+  const spotKey = state.wisp.spawnCount % 2 === 0 ? "left" : "right";
+  const spot = RIVER_WISP_SPOTS[spotKey];
+  state.wisp.active = true;
+  state.wisp.sideSpot = spotKey;
+  state.wisp.x = spot.x;
+  state.wisp.y = spot.y;
+  state.wisp.hp = state.wisp.maxHp;
+  state.wisp.spawnCount += 1;
+  state.wisp.nextSpawnSec += 180;
+  setBanner(`River Wisp appeared on the ${spotKey.toUpperCase()} river! Slay for enemy jungle vision.`, 5);
+}
+
+function claimWispVision(killerSide) {
+  const p = state.player;
+  const sidePos = killerSide === "pandava" ? state.cores.pandava : state.cores.kaurava;
+  const distLeft = Math.hypot(sidePos.x - LEFT_JUNGLE_ANCHORS[0].x, sidePos.y - LEFT_JUNGLE_ANCHORS[0].y);
+  const distRight = Math.hypot(sidePos.x - RIGHT_JUNGLE_ANCHORS[0].x, sidePos.y - RIGHT_JUNGLE_ANCHORS[0].y);
+  const zone = killerSide === "pandava"
+    ? (distRight <= distLeft ? "right" : "left")
+    : (distLeft <= distRight ? "left" : "right");
+  state.jungleVision[killerSide] = { zone, timer: 45 };
+  if (p.side === killerSide) {
+    setBanner(`River Wisp claimed! Full vision granted on ${zone.toUpperCase()} jungle (45s).`, 5);
   }
 }
 
@@ -326,11 +464,11 @@ function triggerKaaliyaSiege(chosenLane) {
   state.pausedForChoice = false;
   const side = state.player.side;
   const path = LANE_PATHS[lane];
-  state.kaaliyaSiege = { side, lane, wp: 1, x: path[0].x, y: path[0].y, hp: 1600, maxHp: 1600, spd: 140, dmg: 65 };
+  state.kaaliyaSiege = { side, lane, wp: 1, x: path[0].x, y: path[0].y, hp: 1800, maxHp: 1800, spd: 148, dmg: 70 };
   for (const other of LANES.filter((l) => l !== lane)) {
     const op = LANE_PATHS[other];
     for (let i = 0; i < GAME_CONFIG.bosses.kaaliyaNaag.secondaryLaneSnakeCount; i++) {
-      state.snakes.push({ side, lane: other, wp: 1, x: op[0].x - i * 16, y: op[0].y + i * 12, hp: 280, maxHp: 280, spd: 150, dmg: 28 });
+      state.snakes.push({ side, lane: other, wp: 1, x: op[0].x - i * 18, y: op[0].y + i * 14, hp: 300, maxHp: 300, spd: 158, dmg: 30 });
     }
   }
   setBanner(`Kaaliya Naag marches ${lane.toUpperCase()}! 3 snakes push the other two lanes.`, 5);
@@ -342,7 +480,7 @@ function stepAlongPath(ent, path, reverse = false) {
   const dx = pt.x - ent.x;
   const dy = pt.y - ent.y;
   const d = Math.hypot(dx, dy);
-  if (d < 28) {
+  if (d < 34) {
     ent.wp += reverse ? -1 : 1;
     return false;
   }
@@ -351,7 +489,16 @@ function stepAlongPath(ent, path, reverse = false) {
   return true;
 }
 
-function applyDamage(target, amount, attackerSide, isTrue = false) {
+function callMinionAggro(side, x, y, attackerTarget) {
+  for (const u of state.units) {
+    if (u.side === side && u.hp > 0 && Math.hypot(u.x - x, u.y - y) < 260) {
+      u.aggroTarget = attackerTarget;
+      u.leashTimer = 2.4;
+    }
+  }
+}
+
+function applyDamage(target, amount, attackerSide, isTrue = false, attackerEntity = null) {
   if (!target || target.hp <= 0) return;
   let dmg = amount;
   if (!isTrue && target.side && state.buffs[target.side]?.shield > 0) {
@@ -361,17 +508,26 @@ function applyDamage(target, amount, attackerSide, isTrue = false) {
   }
   target.hp -= dmg;
   if (attackerSide && state.buffs[attackerSide]?.trueDmgTimer > 0 && !isTrue) {
-    target.hp -= Math.round(amount * 0.15);
+    const bonus = Math.round(amount * 0.15);
+    target.hp -= bonus;
+    addPopup(target.x, target.y - 24, `-${Math.round(dmg + bonus)}`, "#7ef9ff");
+  } else {
+    addPopup(target.x, target.y - 24, `-${Math.round(dmg)}`, "#fff3c4");
   }
+
+  if (target.type === "minion" && attackerEntity) {
+    callMinionAggro(target.side, target.x, target.y, attackerEntity);
+  }
+
   if (target.id === "bhishma" && target.ichchaReady && target.hp <= 0) {
     target.ichchaReady = false;
     target.hp = Math.round(target.maxHp * 0.35);
-    state.effects.push({ x: target.x, y: target.y, r: 16, maxR: 78, color: "#7ef9ff", life: 0.45 });
+    state.effects.push({ x: target.x, y: target.y, r: 16, maxR: 84, color: "#7ef9ff", life: 0.45 });
     setBanner("Bhishma invokes Ichcha Mrityu — cheating death!", 3);
   }
 }
 
-function nearestEnemy(actor, maxDist = 420) {
+function nearestEnemy(actor, maxDist = 450) {
   let best = null, bestD = maxDist;
   for (const u of state.units) if (u.side !== actor.side && u.hp > 0) {
     const d = Math.hypot(u.x - actor.x, u.y - actor.y);
@@ -381,6 +537,14 @@ function nearestEnemy(actor, maxDist = 420) {
     const d = Math.hypot(b.x - actor.x, b.y - actor.y);
     if (d < bestD) { bestD = d; best = b; }
   }
+  for (const j of state.beasts) if (j.alive && j.hp > 0) {
+    const d = Math.hypot(j.x - actor.x, j.y - actor.y);
+    if (d < bestD) { bestD = d; best = j; }
+  }
+  if (state.wisp.active && state.wisp.hp > 0) {
+    const d = Math.hypot(state.wisp.x - actor.x, state.wisp.y - actor.y);
+    if (d < bestD) { bestD = d; best = state.wisp; }
+  }
   return best;
 }
 
@@ -388,18 +552,20 @@ function useAttack() {
   const p = state.player;
   if (!p || p.respawn > 0 || state.cds.atk > 0) return;
   state.cds.atk = state.maxCds.atk;
-  const target = nearestEnemy(p, p.range + 60);
+  const target = nearestEnemy(p, p.range + 75);
   let dx = p.facingX, dy = p.facingY;
   if (target) {
     const len = Math.hypot(target.x - p.x, target.y - p.y) || 1;
     dx = (target.x - p.x) / len; dy = (target.y - p.y) / len;
   }
-  if (p.range <= 160) {
-    state.effects.push({ x: p.x + dx * 45, y: p.y + dy * 45, r: 12, maxR: 62, color: "#ffd166", life: 0.22 });
-    for (const u of state.units) if (u.side !== p.side && Math.hypot(u.x - p.x, u.y - p.y) < 110) applyDamage(u, p.atk, p.side);
-    for (const b of state.bots) if (b.side !== p.side && b.respawn <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < 110) applyDamage(b, p.atk, p.side);
+  if (p.range <= 170) {
+    state.effects.push({ x: p.x + dx * 48, y: p.y + dy * 48, r: 12, maxR: 68, color: "#ffd166", life: 0.22 });
+    for (const u of state.units) if (u.side !== p.side && Math.hypot(u.x - p.x, u.y - p.y) < 120) applyDamage(u, p.atk, p.side, false, p);
+    for (const b of state.bots) if (b.side !== p.side && b.respawn <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < 120) applyDamage(b, p.atk, p.side, false, p);
+    for (const j of state.beasts) if (j.alive && Math.hypot(j.x - p.x, j.y - p.y) < 130) { j.aggroTarget = p; applyDamage(j, p.atk, p.side, false, p); }
+    if (state.wisp.active && Math.hypot(state.wisp.x - p.x, state.wisp.y - p.y) < 130) applyDamage(state.wisp, p.atk, p.side, false, p);
   } else {
-    state.projectiles.push({ side: p.side, x: p.x, y: p.y, vx: dx * 560, vy: dy * 560, dmg: p.atk, life: 0.65, color: "#ffd166" });
+    state.projectiles.push({ side: p.side, owner: p, x: p.x, y: p.y, vx: dx * 600, vy: dy * 600, dmg: p.atk, life: 0.72, color: "#ffd166" });
   }
 }
 
@@ -408,21 +574,22 @@ function useSkill(key, cd) {
   if (!p || p.respawn > 0 || state.cds[key] > 0) return;
   state.cds[key] = cd;
   if (key === "s2") {
-    const dash = p.role === "Assassin" ? 210 : 165;
-    p.x = Math.max(80, Math.min(WORLD.w - 80, p.x + p.facingX * dash));
-    p.y = Math.max(80, Math.min(WORLD.h - 80, p.y + p.facingY * dash));
-    state.effects.push({ x: p.x, y: p.y, r: 10, maxR: 65, color: "#7ef9ff", life: 0.3 });
+    const dash = p.role === "Assassin" ? 235 : 185;
+    p.x = Math.max(90, Math.min(WORLD.w - 90, p.x + p.facingX * dash));
+    p.y = Math.max(90, Math.min(WORLD.h - 90, p.y + p.facingY * dash));
+    state.effects.push({ x: p.x, y: p.y, r: 10, maxR: 70, color: "#7ef9ff", life: 0.3 });
     return;
   }
   if (key === "s1") {
     for (const spread of [-0.18, 0, 0.18]) {
       const ang = Math.atan2(p.facingY, p.facingX) + spread;
-      state.projectiles.push({ side: p.side, x: p.x, y: p.y, vx: Math.cos(ang) * 560, vy: Math.sin(ang) * 560, dmg: p.atk * 1.35, life: 0.72, color: "#ff9f43" });
+      state.projectiles.push({ side: p.side, owner: p, x: p.x, y: p.y, vx: Math.cos(ang) * 600, vy: Math.sin(ang) * 600, dmg: p.atk * 1.35, life: 0.78, color: "#ff9f43" });
     }
     return;
   }
-  state.effects.push({ x: p.x + p.facingX * 120, y: p.y + p.facingY * 120, r: 24, maxR: 135, color: "#ff5959", life: 0.45 });
-  state.projectiles.push({ side: p.side, x: p.x, y: p.y, vx: p.facingX * 720, vy: p.facingY * 720, dmg: p.atk * 2.7, life: 1.05, color: "#ff4d6d" });
+  state.effects.push({ x: p.x + p.facingX * 130, y: p.y + p.facingY * 130, r: 24, maxR: 145, color: "#ff5959", life: 0.45 });
+  const ang = Math.atan2(p.facingY, p.facingX);
+  state.projectiles.push({ side: p.side, owner: p, x: p.x, y: p.y, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760, dmg: p.atk * 2.7, life: 1.1, color: "#ff4d6d" });
 }
 
 function update(dt) {
@@ -437,8 +604,27 @@ function update(dt) {
   }
   state.timeSec += dt;
   state.waveTimer -= dt;
-  if (state.waveTimer <= 0) { spawnWave(); state.waveTimer = 22; }
+  if (state.waveTimer <= 0) { queueWave(); state.waveTimer = 24; }
   if (state.bannerTimer > 0) state.bannerTimer -= dt;
+
+  for (let i = state.spawnQueue.length - 1; i >= 0; i--) {
+    const item = state.spawnQueue[i];
+    item.delay -= dt;
+    if (item.delay <= 0) {
+      state.units.push(item.unit);
+      state.spawnQueue.splice(i, 1);
+    }
+  }
+
+  if (!state.wisp.active && state.timeSec >= state.wisp.nextSpawnSec) {
+    spawnRiverWisp();
+  }
+  for (const side of ["pandava", "kaurava"]) {
+    if (state.jungleVision[side].timer > 0) {
+      state.jungleVision[side].timer = Math.max(0, state.jungleVision[side].timer - dt);
+      if (state.jungleVision[side].timer === 0) state.jungleVision[side].zone = null;
+    }
+  }
 
   for (const k of Object.keys(state.cds)) state.cds[k] = Math.max(0, state.cds[k] - dt);
   for (const side of ["pandava", "kaurava"]) state.buffs[side].trueDmgTimer = Math.max(0, state.buffs[side].trueDmgTimer - dt);
@@ -449,8 +635,8 @@ function update(dt) {
   if (p.respawn > 0) {
     if ((p.respawn -= dt) <= 0) {
       p.hp = p.maxHp;
-      p.x = p.side === "pandava" ? 310 : 1690;
-      p.y = p.side === "pandava" ? 1110 : 290;
+      p.x = p.side === "pandava" ? 420 : 2380;
+      p.y = p.side === "pandava" ? 1410 : 390;
     }
   } else {
     let mx = state.joy.dx, my = state.joy.dy;
@@ -461,19 +647,37 @@ function update(dt) {
     const mLen = Math.hypot(mx, my);
     if (mLen > 0.05) {
       const nx = mx / Math.max(1, mLen), ny = my / Math.max(1, mLen);
-      p.x = Math.max(70, Math.min(WORLD.w - 70, p.x + nx * p.spd * dt));
-      p.y = Math.max(70, Math.min(WORLD.h - 70, p.y + ny * p.spd * dt));
+      p.x = Math.max(80, Math.min(WORLD.w - 80, p.x + nx * p.spd * dt));
+      p.y = Math.max(80, Math.min(WORLD.h - 80, p.y + ny * p.spd * dt));
       p.facingX = nx; p.facingY = ny;
+    }
+  }
+
+  for (const j of state.beasts) {
+    if (!j.alive) {
+      j.respawn -= dt;
+      if (j.respawn <= 0) { j.alive = true; j.hp = j.maxHp; j.x = j.homeX; j.y = j.homeY; j.aggroTarget = null; }
+      continue;
+    }
+    if (j.hp <= 0) { j.alive = false; j.respawn = 55; continue; }
+    j.atkCd = Math.max(0, j.atkCd - dt);
+    const tgt = j.aggroTarget;
+    const validTgt = tgt && tgt.hp > 0 && (tgt.respawn === undefined || tgt.respawn <= 0) && Math.hypot(tgt.x - j.homeX, tgt.y - j.homeY) < j.leashRadius;
+    if (validTgt) {
+      const dx = tgt.x - j.x, dy = tgt.y - j.y, d = Math.hypot(dx, dy) || 1;
+      if (d > j.range * 0.8) { j.x += (dx / d) * 140 * dt; j.y += (dy / d) * 140 * dt; }
+      else if (j.atkCd === 0) { applyDamage(tgt, j.dmg, "neutral", false, j); j.atkCd = j.atkRate; }
+    } else {
+      j.aggroTarget = null;
+      const dx = j.homeX - j.x, dy = j.homeY - j.y, d = Math.hypot(dx, dy);
+      if (d > 8) { j.x += (dx / d) * 160 * dt; j.y += (dy / d) * 160 * dt; }
+      else j.hp = Math.min(j.maxHp, j.hp + 35 * dt);
     }
   }
 
   for (const b of state.bots) {
     if (b.respawn > 0) {
-      if ((b.respawn -= dt) <= 0) {
-        b.hp = b.maxHp;
-        b.x = b.side === "pandava" ? 310 : 1690;
-        b.y = b.side === "pandava" ? 1110 : 290;
-      }
+      if ((b.respawn -= dt) <= 0) { b.hp = b.maxHp; b.x = b.side === "pandava" ? 420 : 2380; b.y = b.side === "pandava" ? 1410 : 390; }
       continue;
     }
     if (b.hp <= 0) { b.respawn = 9; continue; }
@@ -484,15 +688,38 @@ function update(dt) {
     const dist = Math.hypot(dx, dy) || 1;
     if (dist > b.range * 0.85) { b.x += (dx / dist) * b.spd * 0.62 * dt; b.y += (dy / dist) * b.spd * 0.62 * dt; }
     b.atkCd = Math.max(0, b.atkCd - dt);
-    if (target && dist <= b.range + 25 && b.atkCd === 0) { applyDamage(target, b.atk * 0.28, b.side); b.atkCd = 1.45; }
+    if (target && dist <= b.range + 25 && b.atkCd === 0) {
+      if (target.kind) target.aggroTarget = b;
+      applyDamage(target, b.atk * 0.28, b.side, false, b);
+      b.atkCd = 1.45;
+    }
+  }
+
+  for (const t of state.towers) {
+    if (t.hp <= 0) continue;
+    t.cd = Math.max(0, t.cd - dt);
+    if (t.cd > 0) continue;
+    const foeMinion = state.units.find((u) => u.side !== t.side && u.hp > 0 && Math.hypot(u.x - t.x, u.y - t.y) < t.range);
+    const foeBot = state.bots.find((b) => b.side !== t.side && b.respawn <= 0 && b.hp > 0 && Math.hypot(b.x - t.x, b.y - t.y) < t.range);
+    const foePlayer = p.side !== t.side && p.respawn <= 0 && Math.hypot(p.x - t.x, p.y - t.y) < t.range ? p : null;
+    const target = foeMinion || foeBot || foePlayer;
+    if (target) {
+      applyDamage(target, t.dmg, t.side, false, t);
+      state.effects.push({ x: target.x, y: target.y, r: 8, maxR: 26, color: t.side === "pandava" ? "#60a5fa" : "#f87171", life: 0.18 });
+      t.cd = 1.3;
+    }
   }
 
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const pr = state.projectiles[i];
     pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
     let hit = false;
-    if (state.airavat.alive && Math.hypot(pr.x - state.airavat.x, pr.y - state.airavat.y) < 52) {
-      applyDamage(state.airavat, pr.dmg, pr.side); hit = true;
+    if (state.wisp.active && Math.hypot(pr.x - state.wisp.x, pr.y - state.wisp.y) < 38) {
+      applyDamage(state.wisp, pr.dmg, pr.side, false, pr.owner); hit = true;
+      if (state.wisp.hp <= 0) { state.wisp.active = false; claimWispVision(pr.side); }
+    }
+    if (!hit && state.airavat.alive && Math.hypot(pr.x - state.airavat.x, pr.y - state.airavat.y) < 56) {
+      applyDamage(state.airavat, pr.dmg, pr.side, false, pr.owner); hit = true;
       if (state.airavat.hp <= 0) {
         state.airavat.alive = false; state.airavat.respawnTimer = 90;
         state.buffs[pr.side].trueDmgTimer = GAME_CONFIG.bosses.airavat.buffDurationSec;
@@ -500,19 +727,21 @@ function update(dt) {
         setBanner(`Airavat slain! ${pr.side.toUpperCase()} gains 3m True Damage + True Shield.`, 5);
       }
     }
-    if (!hit && state.kaaliya.alive && Math.hypot(pr.x - state.kaaliya.x, pr.y - state.kaaliya.y) < 52) {
-      applyDamage(state.kaaliya, pr.dmg, pr.side); hit = true;
+    if (!hit && state.kaaliya.alive && Math.hypot(pr.x - state.kaaliya.x, pr.y - state.kaaliya.y) < 56) {
+      applyDamage(state.kaaliya, pr.dmg, pr.side, false, pr.owner); hit = true;
       if (state.kaaliya.hp <= 0) {
         state.kaaliya.alive = false; state.kaaliya.respawnTimer = 90;
         state.pausedForChoice = true; state.choiceTimer = GAME_CONFIG.bosses.kaaliyaNaag.laneSelectTimeoutSec;
         document.getElementById("lanePicker").style.display = "flex";
       }
     }
-    for (const b of state.bots) if (!hit && b.respawn <= 0 && b.side !== pr.side && Math.hypot(pr.x - b.x, pr.y - b.y) < 26) { applyDamage(b, pr.dmg, pr.side); hit = true; break; }
-    for (const u of state.units) if (!hit && u.hp > 0 && u.side !== pr.side && Math.hypot(pr.x - u.x, pr.y - u.y) < 24) { applyDamage(u, pr.dmg, pr.side); hit = true; break; }
+    for (const j of state.beasts) if (!hit && j.alive && Math.hypot(pr.x - j.x, pr.y - j.y) < 32) { j.aggroTarget = pr.owner; applyDamage(j, pr.dmg, pr.side, false, pr.owner); hit = true; break; }
+    for (const t of state.towers) if (!hit && t.hp > 0 && t.side !== pr.side && Math.hypot(pr.x - t.x, pr.y - t.y) < 38) { applyDamage(t, pr.dmg, pr.side, false, pr.owner); hit = true; break; }
+    for (const b of state.bots) if (!hit && b.respawn <= 0 && b.side !== pr.side && Math.hypot(pr.x - b.x, pr.y - b.y) < 28) { applyDamage(b, pr.dmg, pr.side, false, pr.owner); hit = true; break; }
+    for (const u of state.units) if (!hit && u.hp > 0 && u.side !== pr.side && Math.hypot(pr.x - u.x, pr.y - u.y) < 24) { applyDamage(u, pr.dmg, pr.side, false, pr.owner); hit = true; break; }
     for (const side of ["pandava", "kaurava"]) {
       const c = state.cores[side];
-      if (!hit && side !== pr.side && c.hp > 0 && Math.hypot(pr.x - c.x, pr.y - c.y) < 62) { applyDamage(c, pr.dmg, pr.side); hit = true; }
+      if (!hit && side !== pr.side && c.hp > 0 && Math.hypot(pr.x - c.x, pr.y - c.y) < 64) { applyDamage(c, pr.dmg, pr.side, false, pr.owner); hit = true; }
     }
     if (hit || pr.life <= 0) state.projectiles.splice(i, 1);
   }
@@ -521,23 +750,44 @@ function update(dt) {
     const u = state.units[i];
     if (u.hp <= 0) { state.units.splice(i, 1); continue; }
     u.atkCd = Math.max(0, u.atkCd - dt);
-    const foe = state.units.find((o) => o.side !== u.side && o.hp > 0 && Math.hypot(o.x - u.x, o.y - u.y) < 95);
-    if (foe) { if (u.atkCd === 0) { applyDamage(foe, u.dmg, u.side); u.atkCd = 1.05; } }
-    else {
-      const path = LANE_PATHS[u.lane];
-      const rev = u.side === "kaurava";
-      const moved = stepAlongPath(u, path, rev);
+    if (u.leashTimer > 0) u.leashTimer -= dt;
+
+    let target = u.aggroTarget && u.aggroTarget.hp > 0 && u.leashTimer > 0 ? u.aggroTarget : null;
+    if (!target) {
+      target = state.units.find((o) => o.side !== u.side && o.hp > 0 && Math.hypot(o.x - u.x, o.y - u.y) < 210)
+        || state.bots.find((b) => b.side !== u.side && b.respawn <= 0 && b.hp > 0 && Math.hypot(b.x - u.x, b.y - u.y) < 190)
+        || (p.side !== u.side && p.respawn <= 0 && Math.hypot(p.x - u.x, p.y - u.y) < 170 ? p : null)
+        || state.towers.find((t) => t.side !== u.side && t.hp > 0 && Math.hypot(t.x - u.x, t.y - u.y) < 130);
+    }
+
+    if (target) {
+      const dx = target.x - u.x, dy = target.y - u.y, d = Math.hypot(dx, dy) || 1;
+      if (d > u.range) {
+        u.x += (dx / d) * u.spd * 0.85 * dt;
+        u.y += (dy / d) * u.spd * 0.85 * dt;
+      } else if (u.atkCd === 0) {
+        if (u.ranged) {
+          state.projectiles.push({ side: u.side, owner: u, x: u.x, y: u.y, vx: (dx / d) * 440, vy: (dy / d) * 440, dmg: u.dmg, life: 0.65, color: u.side === "pandava" ? "#93c5fd" : "#fca5a5" });
+        } else {
+          applyDamage(target, u.dmg, u.side, false, u);
+        }
+        u.atkCd = u.atkRate;
+      }
+    } else {
+      const moved = stepAlongPath(u, LANE_PATHS[u.lane], u.side === "kaurava");
       if (!moved) {
         const enemyCore = u.side === "pandava" ? state.cores.kaurava : state.cores.pandava;
-        if (Math.hypot(enemyCore.x - u.x, enemyCore.y - u.y) < 120 && u.atkCd === 0) { applyDamage(enemyCore, u.dmg, u.side); u.atkCd = 1.2; }
+        if (Math.hypot(enemyCore.x - u.x, enemyCore.y - u.y) < 125 && u.atkCd === 0) {
+          applyDamage(enemyCore, u.dmg, u.side, false, u);
+          u.atkCd = 1.2;
+        }
       }
     }
   }
 
   if (state.kaaliyaSiege && state.kaaliyaSiege.hp > 0) {
     const k = state.kaaliyaSiege;
-    const path = LANE_PATHS[k.lane];
-    const moved = stepAlongPath(k, path, k.side === "kaurava");
+    const moved = stepAlongPath(k, LANE_PATHS[k.lane], k.side === "kaurava");
     if (!moved) {
       const enemyCore = k.side === "pandava" ? state.cores.kaurava : state.cores.pandava;
       applyDamage(enemyCore, k.dmg * dt, k.side, true);
@@ -545,8 +795,7 @@ function update(dt) {
   }
   for (let i = state.snakes.length - 1; i >= 0; i--) {
     const s = state.snakes[i];
-    const path = LANE_PATHS[s.lane];
-    if (!stepAlongPath(s, path, s.side === "kaurava")) state.snakes.splice(i, 1);
+    if (!stepAlongPath(s, LANE_PATHS[s.lane], s.side === "kaurava")) state.snakes.splice(i, 1);
   }
 
   const multiActive = state.timeSec >= GAME_CONFIG.coreMultiTargetSec;
@@ -554,8 +803,8 @@ function update(dt) {
     const c = state.cores[side];
     c.cd = Math.max(0, c.cd - dt);
     if (c.cd === 0) {
-      const targets = state.units.filter((u) => u.side !== side && Math.hypot(u.x - c.x, u.y - c.y) < 270);
-      for (const t of targets.slice(0, multiActive ? GAME_CONFIG.coreMultiTargetCount : 1)) applyDamage(t, 48, side);
+      const targets = state.units.filter((u) => u.side !== side && Math.hypot(u.x - c.x, u.y - c.y) < 300);
+      for (const t of targets.slice(0, multiActive ? GAME_CONFIG.coreMultiTargetCount : 1)) applyDamage(t, 52, side, false, c);
       if (targets.length) c.cd = 1.35;
     }
   }
@@ -564,6 +813,11 @@ function update(dt) {
     const ef = state.effects[i];
     ef.life -= dt; ef.r += (ef.maxR - ef.r) * Math.min(1, dt * 10);
     if (ef.life <= 0) state.effects.splice(i, 1);
+  }
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const pop = state.popups[i];
+    pop.life -= dt; pop.y -= 28 * dt;
+    if (pop.life <= 0) state.popups.splice(i, 1);
   }
 
   if (state.cores.pandava.hp <= 0 || state.cores.kaurava.hp <= 0) {
@@ -581,6 +835,8 @@ function update(dt) {
   document.getElementById("kCore").textContent = Math.max(0, Math.round(state.cores.kaurava.hp));
   const buff = state.buffs[p.side];
   document.getElementById("buffBadge").textContent = buff.trueDmgTimer > 0 ? `AIRAVAT ${Math.ceil(buff.trueDmgTimer)}s · SHD ${Math.round(buff.shield)}` : "";
+  const vis = state.jungleVision[p.side];
+  document.getElementById("visionBadge").textContent = vis.timer > 0 ? `VIS:${vis.zone.toUpperCase()} ${Math.ceil(vis.timer)}s` : "";
   document.getElementById("coreMode").textContent = multiActive ? "CORE MULTI-TARGET" : "";
   const banner = document.getElementById("banner");
   banner.style.display = state.bannerTimer > 0 ? "block" : "none";
@@ -612,58 +868,64 @@ function drawMiniMap() {
   m.fillStyle = "#15231c";
   m.fillRect(0, 0, mw, mh);
 
-  m.strokeStyle = "rgba(212,160,23,.68)";
-  m.lineWidth = 2;
+  const vis = state.jungleVision[state.player.side];
+  if (vis.timer > 0) {
+    m.fillStyle = "rgba(163,230,53,.16)";
+    if (vis.zone === "left") m.fillRect(0, 0, mw * 0.5, mh);
+    else m.fillRect(mw * 0.5, 0, mw * 0.5, mh);
+  }
+
+  m.strokeStyle = "rgba(212,160,23,.68)"; m.lineWidth = 2;
   for (const path of Object.values(LANE_PATHS)) {
     m.beginPath();
-    path.forEach((pt, idx) => {
-      const mx = (pt.x / WORLD.w) * mw;
-      const my = (pt.y / WORLD.h) * mh;
-      if (idx === 0) m.moveTo(mx, my); else m.lineTo(mx, my);
-    });
+    path.forEach((pt, idx) => { const mx = (pt.x / WORLD.w) * mw, my = (pt.y / WORLD.h) * mh; idx === 0 ? m.moveTo(mx, my) : m.lineTo(mx, my); });
     m.stroke();
   }
 
   const dot = (wx, wy, r, col) => { m.fillStyle = col; m.beginPath(); m.arc((wx / WORLD.w) * mw, (wy / WORLD.h) * mh, r, 0, Math.PI * 2); m.fill(); };
+  for (const j of state.beasts) if (j.alive) dot(j.x, j.y, 2.5, j.color);
+  if (state.wisp.active) dot(state.wisp.x, state.wisp.y, 4.5, "#67e8f9");
+  for (const t of state.towers) if (t.hp > 0) dot(t.x, t.y, 2.2, t.side === "pandava" ? "#93c5fd" : "#fca5a5");
   dot(state.cores.pandava.x, state.cores.pandava.y, 5, "#3b82f6");
   dot(state.cores.kaurava.x, state.cores.kaurava.y, 5, "#ef4444");
-  if (state.airavat.alive) dot(state.airavat.x, state.airavat.y, 4, "#fff1a8");
-  if (state.kaaliya.alive) dot(state.kaaliya.x, state.kaaliya.y, 4, "#b565ff");
-  dot(state.player.x, state.player.y, 4.5, "#ffd166");
+  if (state.airavat.alive) dot(state.airavat.x, state.airavat.y, 4.2, "#ef4444");
+  if (state.kaaliya.alive) dot(state.kaaliya.x, state.kaaliya.y, 4.2, "#22c55e");
+  dot(state.player.x, state.player.y, 4.6, "#ffd166");
 }
 
 function drawAlcove(alc, color, stroke) {
   ctx.save();
   ctx.translate(alc.x, alc.y);
-  ctx.fillStyle = color;
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(0, 0, alc.r, Math.PI * 0.8, Math.PI * 2.2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  ctx.fillStyle = color; ctx.strokeStyle = stroke; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(0, 0, alc.r, alc.startAng, alc.endAng); ctx.lineTo(0, 0); ctx.closePath();
+  ctx.fill(); ctx.stroke();
   ctx.restore();
+}
+
+function drawTower(t) {
+  const isP = t.side === "pandava";
+  ctx.save(); ctx.translate(t.x, t.y);
+  ctx.strokeStyle = isP ? "rgba(96,165,250,.18)" : "rgba(248,113,113,.18)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, 0, t.range, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = isP ? "#2563eb" : "#dc2626"; ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(t.id.slice(-1) === "1" ? "T1" : t.id.slice(-1) === "2" ? "T2" : "T3", 0, 3);
+  ctx.restore();
+  drawHpBar(t.x, t.y - 34, 48, t.hp / t.maxHp, isP ? "#60a5fa" : "#f87171");
 }
 
 function drawCastle(c) {
   const isP = c.side === "pandava";
-  ctx.save();
-  ctx.translate(c.x, c.y);
-  ctx.fillStyle = isP ? "#1d4ed8" : "#991b1b";
-  ctx.strokeStyle = "#ffd166";
-  ctx.lineWidth = 3.5;
+  ctx.save(); ctx.translate(c.x, c.y);
+  ctx.fillStyle = isP ? "#1d4ed8" : "#991b1b"; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 4;
   ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    if (i === 0) ctx.moveTo(Math.cos(a) * 48, Math.sin(a) * 48);
-    else ctx.lineTo(Math.cos(a) * 48, Math.sin(a) * 48);
-  }
+  for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; i === 0 ? ctx.moveTo(Math.cos(a) * 56, Math.sin(a) * 56) : ctx.lineTo(Math.cos(a) * 56, Math.sin(a) * 56); }
   ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#fff3c4"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
+  ctx.fillStyle = "#fff3c4"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
   ctx.fillText(isP ? "BLUE" : "RED", 0, 4);
   ctx.restore();
-  drawHpBar(c.x, c.y - 64, 88, c.hp / c.maxHp, isP ? "#60a5fa" : "#f87171");
+  drawHpBar(c.x, c.y - 74, 96, c.hp / c.maxHp, isP ? "#60a5fa" : "#f87171");
 }
 
 function draw() {
@@ -673,136 +935,145 @@ function draw() {
   if (!state.started) return;
 
   const p = state.player;
-  const camX = Math.max(0, Math.min(WORLD.w - vw, p.x - vw / 2));
-  const camY = Math.max(0, Math.min(WORLD.h - vh, p.y - vh / 2));
+  const zoom = getZoom(vw, vh);
+  const viewW = vw / zoom, viewH = vh / zoom;
+  const camX = Math.max(0, Math.min(WORLD.w - viewW, p.x + p.facingX * 90 - viewW / 2));
+  const camY = Math.max(0, Math.min(WORLD.h - viewH, p.y + p.facingY * 65 - viewH / 2));
 
   ctx.save();
+  ctx.scale(zoom, zoom);
   ctx.translate(-camX, -camY);
 
-  // Border stone wall
-  ctx.strokeStyle = "#6b7280";
-  ctx.lineWidth = 28;
-  ctx.strokeRect(20, 20, WORLD.w - 40, WORLD.h - 40);
+  ctx.strokeStyle = "#6b7280"; ctx.lineWidth = 34; ctx.strokeRect(24, 24, WORLD.w - 48, WORLD.h - 48);
+  ctx.strokeStyle = "rgba(56,174,224,.30)"; ctx.lineWidth = 220;
+  ctx.beginPath(); ctx.moveTo(160, 160); ctx.lineTo(2640, 1640); ctx.stroke();
 
-  // Diagonal river band
-  ctx.strokeStyle = "rgba(56,174,224,.32)";
-  ctx.lineWidth = 180;
-  ctx.beginPath();
-  ctx.moveTo(120, 120);
-  ctx.lineTo(1880, 1280);
-  ctx.stroke();
+  const vis = state.jungleVision[p.side];
+  if (vis.timer > 0) {
+    ctx.fillStyle = "rgba(163,230,53,.09)";
+    ctx.fillRect(vis.zone === "left" ? 0 : WORLD.w / 2, 0, WORLD.w / 2, WORLD.h);
+  }
 
-  // 3 MOBA Lanes
   for (const path of Object.values(LANE_PATHS)) {
-    ctx.strokeStyle = "rgba(212,160,23,.48)";
-    ctx.lineWidth = 72;
-    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(212,160,23,.48)"; ctx.lineWidth = 84; ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.beginPath();
     path.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
     ctx.stroke();
-
-    ctx.strokeStyle = "#635237";
-    ctx.lineWidth = 56;
-    ctx.stroke();
+    ctx.strokeStyle = "#635237"; ctx.lineWidth = 66; ctx.stroke();
   }
 
-  // Arched boss alcoves
-  drawAlcove(BOSS_ALCOVES.airavat, "rgba(255,241,184,.16)", "#eab308");
-  drawAlcove(BOSS_ALCOVES.kaaliya, "rgba(109,40,217,.22)", "#a855f7");
+  drawAlcove(BOSS_ALCOVES.airavat, "rgba(239,68,68,.18)", "#ef4444");
+  drawAlcove(BOSS_ALCOVES.kaaliya, "rgba(34,197,94,.20)", "#22c55e");
 
-  // Bushes
   for (const b of state.bushes) {
-    ctx.fillStyle = "rgba(38,118,58,.78)";
-    ctx.strokeStyle = "rgba(154,230,130,.6)";
-    ctx.lineWidth = 2;
+    ctx.fillStyle = "rgba(38,118,58,.78)"; ctx.strokeStyle = "rgba(154,230,130,.6)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
-  // Castles
+  for (const t of state.towers) if (t.hp > 0) drawTower(t);
   drawCastle(state.cores.pandava);
   drawCastle(state.cores.kaurava);
 
-  // Bosses
-  if (state.airavat.alive) {
-    ctx.fillStyle = "#fff1b8"; ctx.strokeStyle = "#d4a017"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(state.airavat.x, state.airavat.y, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#2b2106"; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center";
-    ctx.fillText("AIRAVAT", state.airavat.x, state.airavat.y + 3);
-    drawHpBar(state.airavat.x, state.airavat.y - 48, 70, state.airavat.hp / state.airavat.maxHp, "#fde047");
-  }
-  if (state.kaaliya.alive) {
-    ctx.fillStyle = "#6d28d9"; ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(state.kaaliya.x, state.kaaliya.y, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#f5e8ff"; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center";
-    ctx.fillText("KAALIYA", state.kaaliya.x, state.kaaliya.y + 3);
-    drawHpBar(state.kaaliya.x, state.kaaliya.y - 48, 70, state.kaaliya.hp / state.kaaliya.maxHp, "#c084fc");
+  for (const j of state.beasts) {
+    if (!j.alive) continue;
+    ctx.fillStyle = j.color; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(j.x, j.y, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
+    ctx.fillText(j.name, j.x, j.y - 31);
+    drawHpBar(j.x, j.y - 25, 42, j.hp / j.maxHp, j.color);
   }
 
-  // Minions
+  if (state.wisp.active) {
+    ctx.strokeStyle = "#67e8f9"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(state.wisp.x, state.wisp.y, 29, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#22d3ee";
+    ctx.beginPath(); ctx.arc(state.wisp.x, state.wisp.y, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ecfeff"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("RIVER WISP", state.wisp.x, state.wisp.y - 38);
+    drawHpBar(state.wisp.x, state.wisp.y - 32, 48, state.wisp.hp / state.wisp.maxHp, "#67e8f9");
+  }
+
+  if (state.airavat.alive) {
+    ctx.fillStyle = "#fff1b8"; ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(state.airavat.x, state.airavat.y, 38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#2b2106"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("AIRAVAT", state.airavat.x, state.airavat.y + 3);
+    drawHpBar(state.airavat.x, state.airavat.y - 54, 78, state.airavat.hp / state.airavat.maxHp, "#fde047");
+  }
+  if (state.kaaliya.alive) {
+    ctx.fillStyle = "#6d28d9"; ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(state.kaaliya.x, state.kaaliya.y, 38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f5e8ff"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("KAALIYA", state.kaaliya.x, state.kaaliya.y + 3);
+    drawHpBar(state.kaaliya.x, state.kaaliya.y - 54, 78, state.kaaliya.hp / state.kaaliya.maxHp, "#4ade80");
+  }
+
   for (const u of state.units) {
     const isP = u.side === "pandava";
     ctx.fillStyle = isP ? "#3b82f6" : "#ef4444";
-    ctx.strokeStyle = isP ? "#bfdbfe" : "#fecaca";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(u.x, u.y, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    drawHpBar(u.x, u.y - 20, 26, u.hp / u.maxHp, isP ? "#93c5fd" : "#fca5a5");
+    ctx.strokeStyle = isP ? "#bfdbfe" : "#fecaca"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(u.x, u.y, u.ranged ? 10 : 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    drawHpBar(u.x, u.y - 22, 28, u.hp / u.maxHp, isP ? "#93c5fd" : "#fca5a5");
   }
 
-  // Kaaliya siege & snakes
   if (state.kaaliyaSiege && state.kaaliyaSiege.hp > 0) {
     ctx.fillStyle = "#9333ea"; ctx.strokeStyle = "#f0abfc"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(state.kaaliyaSiege.x, state.kaaliyaSiege.y, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(state.kaaliyaSiege.x, state.kaaliyaSiege.y, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   for (const s of state.snakes) {
     ctx.fillStyle = "#4ade80"; ctx.strokeStyle = "#14532d"; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(s.x, s.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s.x, s.y, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
-  // Bots
   for (const b of state.bots) {
     if (b.respawn > 0) continue;
     const isP = b.side === "pandava";
     ctx.fillStyle = isP ? "#2563eb" : "#dc2626";
     ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(b.x, b.y, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#fff"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
-    ctx.fillText(b.name, b.x, b.y - 32);
-    drawHpBar(b.x, b.y - 26, 40, b.hp / b.maxHp, isP ? "#60a5fa" : "#f87171");
+    ctx.beginPath(); ctx.arc(b.x, b.y, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
+    ctx.fillText(b.name, b.x, b.y - 34);
+    drawHpBar(b.x, b.y - 28, 42, b.hp / b.maxHp, isP ? "#60a5fa" : "#f87171");
   }
 
-  // Effects & projectiles
   for (const ef of state.effects) {
     ctx.strokeStyle = ef.color; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(ef.x, ef.y, ef.r, 0, Math.PI * 2); ctx.stroke();
   }
   for (const pr of state.projectiles) {
     ctx.fillStyle = pr.color || "#ffd166";
-    ctx.beginPath(); ctx.arc(pr.x, pr.y, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(pr.x, pr.y, 7.5, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Player
   if (p.respawn <= 0) {
     const inBush = state.bushes.some((b) => Math.hypot(p.x - b.x, p.y - b.y) < b.r);
     ctx.save();
     if (inBush) ctx.globalAlpha = 0.55;
     if (state.buffs[p.side]?.trueDmgTimer > 0) {
       ctx.strokeStyle = "#7ef9ff"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 26, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, 28, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.fillStyle = p.side === "pandava" ? "#3b82f6" : "#ef4444";
     ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(p.x + p.facingX * 26, p.y + p.facingY * 26);
-    ctx.lineTo(p.x + p.facingX * 14 - p.facingY * 8, p.y + p.facingY * 14 + p.facingX * 8);
-    ctx.lineTo(p.x + p.facingX * 14 + p.facingY * 8, p.y + p.facingY * 14 - p.facingX * 8);
+    ctx.moveTo(p.x + p.facingX * 28, p.y + p.facingY * 28);
+    ctx.lineTo(p.x + p.facingX * 15 - p.facingY * 8, p.y + p.facingY * 15 + p.facingX * 8);
+    ctx.lineTo(p.x + p.facingX * 15 + p.facingY * 8, p.y + p.facingY * 15 - p.facingX * 8);
     ctx.closePath(); ctx.fillStyle = "#fffbeb"; ctx.fill();
     ctx.restore();
 
     ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
-    ctx.fillText(inBush ? `${p.name} (Stealth)` : p.name, p.x, p.y - 35);
-    drawHpBar(p.x, p.y - 29, 48, p.hp / p.maxHp, "#4ade80", state.buffs[p.side]?.shield || 0);
+    ctx.fillText(inBush ? `${p.name} (Stealth)` : p.name, p.x, p.y - 37);
+    drawHpBar(p.x, p.y - 31, 50, p.hp / p.maxHp, "#4ade80", state.buffs[p.side]?.shield || 0);
   }
+
+  for (const pop of state.popups) {
+    ctx.globalAlpha = Math.max(0, pop.life / 0.75);
+    ctx.fillStyle = pop.color; ctx.font = "bold 13px system-ui"; ctx.textAlign = "center";
+    ctx.fillText(pop.text, pop.x, pop.y);
+  }
+  ctx.globalAlpha = 1;
 
   ctx.restore();
   drawMiniMap();
