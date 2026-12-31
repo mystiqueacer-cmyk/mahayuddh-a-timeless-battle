@@ -7,30 +7,28 @@ const ctx = canvas.getContext("2d");
 const WORLD = { w: 2000, h: 1400 };
 const LANES = ["top", "mid", "bot"];
 
-// Classic MOBA circuit waypoints (Pandava bottom-left -> Kaurava top-right)
+// True MOBA geometry: perpendicular Top (left+top), perpendicular Bot (bottom+right), straight diagonal Mid
 const LANE_PATHS = {
   mid: [
-    { x: 260, y: 1140 },
+    { x: 240, y: 1160 },
     { x: 1000, y: 700 },
-    { x: 1740, y: 260 }
-  ],
-  bot: [
-    { x: 260, y: 1140 },
-    { x: 1000, y: 1210 },
-    { x: 1740, y: 1140 },
-    { x: 1740, y: 260 }
+    { x: 1760, y: 240 }
   ],
   top: [
-    { x: 260, y: 1140 },
-    { x: 260, y: 420 },
-    { x: 860, y: 210 },
-    { x: 1740, y: 260 }
+    { x: 240, y: 1160 },
+    { x: 240, y: 240 },
+    { x: 1760, y: 240 }
+  ],
+  bot: [
+    { x: 240, y: 1160 },
+    { x: 1760, y: 1160 },
+    { x: 1760, y: 240 }
   ]
 };
 
 const BOSS_ALCOVES = {
-  airavat: { x: 430, y: 245, r: 96, label: "AIRAVAT" },
-  kaaliya: { x: 520, y: 1225, r: 96, label: "KAALIYA" }
+  airavat: { x: 520, y: 340, r: 92, label: "AIRAVAT" },
+  kaaliya: { x: 520, y: 1060, r: 92, label: "KAALIYA" }
 };
 
 const state = {
@@ -57,24 +55,23 @@ const state = {
     kaurava: { trueDmgTimer: 0, shield: 0 }
   },
   cores: {
-    pandava: { side: "pandava", x: 260, y: 1140, hp: 5000, maxHp: 5000, cd: 0 },
-    kaurava: { side: "kaurava", x: 1740, y: 260, hp: 5000, maxHp: 5000, cd: 0 }
+    pandava: { side: "pandava", x: 240, y: 1160, hp: 5000, maxHp: 5000, cd: 0 },
+    kaurava: { side: "kaurava", x: 1760, y: 240, hp: 5000, maxHp: 5000, cd: 0 }
   },
   bushes: [
     // Inner lane & river bushes
-    { x: 760, y: 840, r: 58 },
-    { x: 1240, y: 560, r: 58 },
-    { x: 1000, y: 430, r: 62 },
-    { x: 1000, y: 980, r: 62 },
+    { x: 760, y: 840, r: 56 },
+    { x: 1240, y: 560, r: 56 },
+    { x: 820, y: 240, r: 54 },
+    { x: 1180, y: 1160, r: 54 },
     // Dota-style outer border bushes before the stone wall
-    { x: 160, y: 780, r: 52 },
-    { x: 640, y: 140, r: 52 },
-    { x: 1320, y: 145, r: 52 },
-    { x: 1850, y: 660, r: 52 },
-    { x: 1840, y: 1060, r: 52 },
-    { x: 1260, y: 1275, r: 52 }
+    { x: 120, y: 700, r: 52 },
+    { x: 1000, y: 115, r: 52 },
+    { x: 1880, y: 700, r: 52 },
+    { x: 1000, y: 1285, r: 52 }
   ],
   waveTimer: 2,
+  lastDt: 0.016,
   keys: {},
   joy: { active: false, id: null, bx: 0, by: 0, dx: 0, dy: 0 },
   cds: { atk: 0, s1: 0, s2: 0, s3: 0 },
@@ -138,8 +135,8 @@ function createUI() {
       width:176px;height:120px;background:rgba(11,18,16,.92);border:1.5px solid rgba(212,160,23,.8);
       border-radius:8px;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.55);"></canvas>
     <div id="banner" style="position:fixed;top:46px;left:50%;transform:translateX(-50%);
-      background:rgba(24,18,8,.94);border:1px solid #d4a017;padding:6px 16px;border-radius:8px;
-      font-size:12px;display:none;text-align:center;max-width:62vw;"></div>
+      background:rgba(24,18,8,.94);border:1px solid #d4a017;padding:6px 14px;border-radius:8px;
+      font-size:12px;display:none;text-align:center;max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
     <div id="lanePicker" style="position:fixed;inset:0;background:rgba(0,0,0,.76);
       display:none;align-items:center;justify-content:center;pointer-events:auto;">
       <div style="background:#121622;border:1.5px solid #d4a017;padding:18px;border-radius:12px;text-align:center;">
@@ -179,7 +176,7 @@ function createUI() {
   state.miniCanvas.addEventListener("click", () => {
     const aStatus = state.airavat.alive ? "UP" : `${Math.ceil(state.airavat.respawnTimer)}s`;
     const kStatus = state.kaaliya.alive ? "UP" : `${Math.ceil(state.kaaliya.respawnTimer)}s`;
-    setBanner(`Alcoves — Airavat (Top-Left): ${aStatus} · Kaaliya (Bottom-Left): ${kStatus}`, 3.5);
+    setBanner(`Airavat: ${aStatus} · Kaaliya: ${kStatus}`, 3.5);
   });
 
   wrap.querySelectorAll(".laneBtn").forEach((btn) => {
@@ -285,20 +282,25 @@ function startMatch() {
   state.ui.style.display = "block";
   const side = state.playerSide;
   const enemySide = side === "pandava" ? "kaurava" : "pandava";
-  const startPos = side === "pandava" ? { x: 330, y: 1090 } : { x: 1670, y: 310 };
+  const startPos = side === "pandava" ? { x: 310, y: 1110 } : { x: 1690, y: 290 };
   state.player = makeHeroEntity(state.selectedHero, side, startPos.x, startPos.y, "mid");
 
-  // 5v5 draft: 4 allies + 5 enemies (any hero on any side)
+  // 5v5 draft spread across lanes so bots don't pile up on frame 1
   const pool = HERO_ROSTER.filter((h) => h.id !== state.selectedHero.id);
   const slots = [
-    { side, lane: "top" }, { side, lane: "bot" }, { side, lane: "mid" }, { side, lane: "top" },
-    { side: enemySide, lane: "mid" }, { side: enemySide, lane: "top" }, { side: enemySide, lane: "bot" },
-    { side: enemySide, lane: "mid" }, { side: enemySide, lane: "bot" }
+    { side, lane: "top", x: 240, y: 820 },
+    { side, lane: "bot", x: 760, y: 1160 },
+    { side, lane: "mid", x: 520, y: 990 },
+    { side, lane: "top", x: 240, y: 560 },
+    { side: enemySide, lane: "mid", x: 1460, y: 420 },
+    { side: enemySide, lane: "top", x: 1320, y: 240 },
+    { side: enemySide, lane: "bot", x: 1760, y: 740 },
+    { side: enemySide, lane: "mid", x: 1580, y: 350 },
+    { side: enemySide, lane: "bot", x: 1760, y: 980 }
   ];
   state.bots = slots.map((slot, idx) => {
     const h = pool[idx % pool.length];
-    const base = slot.side === "pandava" ? { x: 330, y: 1120 } : { x: 1670, y: 280 };
-    return makeHeroEntity(h, slot.side, base.x, base.y, slot.lane);
+    return makeHeroEntity(h, slot.side, slot.x, slot.y, slot.lane);
   });
 
   spawnWave();
@@ -447,8 +449,8 @@ function update(dt) {
   if (p.respawn > 0) {
     if ((p.respawn -= dt) <= 0) {
       p.hp = p.maxHp;
-      p.x = p.side === "pandava" ? 330 : 1670;
-      p.y = p.side === "pandava" ? 1090 : 310;
+      p.x = p.side === "pandava" ? 310 : 1690;
+      p.y = p.side === "pandava" ? 1110 : 290;
     }
   } else {
     let mx = state.joy.dx, my = state.joy.dy;
@@ -467,18 +469,22 @@ function update(dt) {
 
   for (const b of state.bots) {
     if (b.respawn > 0) {
-      if ((b.respawn -= dt) <= 0) { b.hp = b.maxHp; b.x = b.side === "pandava" ? 330 : 1670; b.y = b.side === "pandava" ? 1120 : 280; }
+      if ((b.respawn -= dt) <= 0) {
+        b.hp = b.maxHp;
+        b.x = b.side === "pandava" ? 310 : 1690;
+        b.y = b.side === "pandava" ? 1110 : 290;
+      }
       continue;
     }
-    if (b.hp <= 0) { b.respawn = 8; continue; }
+    if (b.hp <= 0) { b.respawn = 9; continue; }
     const target = nearestEnemy(b, b.range + 40);
-    const goal = b.side === "pandava" ? state.cores.kaurava : state.cores.pandava;
-    const dx = (target ? target.x : goal.x) - b.x;
-    const dy = (target ? target.y : goal.y) - b.y;
+    const path = LANE_PATHS[b.lane] || LANE_PATHS.mid;
+    const goal = target ? target : (b.side === "pandava" ? path[path.length - 1] : path[0]);
+    const dx = goal.x - b.x, dy = goal.y - b.y;
     const dist = Math.hypot(dx, dy) || 1;
-    if (dist > b.range * 0.75) { b.x += (dx / dist) * b.spd * 0.72 * dt; b.y += (dy / dist) * b.spd * 0.72 * dt; }
+    if (dist > b.range * 0.85) { b.x += (dx / dist) * b.spd * 0.62 * dt; b.y += (dy / dist) * b.spd * 0.62 * dt; }
     b.atkCd = Math.max(0, b.atkCd - dt);
-    if (target && dist <= b.range + 30 && b.atkCd === 0) { applyDamage(target, b.atk * 0.55, b.side); b.atkCd = 1.25; }
+    if (target && dist <= b.range + 25 && b.atkCd === 0) { applyDamage(target, b.atk * 0.28, b.side); b.atkCd = 1.45; }
   }
 
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
@@ -516,18 +522,14 @@ function update(dt) {
     if (u.hp <= 0) { state.units.splice(i, 1); continue; }
     u.atkCd = Math.max(0, u.atkCd - dt);
     const foe = state.units.find((o) => o.side !== u.side && o.hp > 0 && Math.hypot(o.x - u.x, o.y - u.y) < 95);
-    if (foe) {
-      if (u.atkCd === 0) { applyDamage(foe, u.dmg, u.side); u.atkCd = 1.05; }
-    } else {
+    if (foe) { if (u.atkCd === 0) { applyDamage(foe, u.dmg, u.side); u.atkCd = 1.05; } }
+    else {
       const path = LANE_PATHS[u.lane];
       const rev = u.side === "kaurava";
       const moved = stepAlongPath(u, path, rev);
       if (!moved) {
         const enemyCore = u.side === "pandava" ? state.cores.kaurava : state.cores.pandava;
-        if (Math.hypot(enemyCore.x - u.x, enemyCore.y - u.y) < 120 && u.atkCd === 0) {
-          applyDamage(enemyCore, u.dmg, u.side);
-          u.atkCd = 1.2;
-        }
+        if (Math.hypot(enemyCore.x - u.x, enemyCore.y - u.y) < 120 && u.atkCd === 0) { applyDamage(enemyCore, u.dmg, u.side); u.atkCd = 1.2; }
       }
     }
   }
@@ -610,8 +612,7 @@ function drawMiniMap() {
   m.fillStyle = "#15231c";
   m.fillRect(0, 0, mw, mh);
 
-  // Lanes on minimap
-  m.strokeStyle = "rgba(212,160,23,.6)";
+  m.strokeStyle = "rgba(212,160,23,.68)";
   m.lineWidth = 2;
   for (const path of Object.values(LANE_PATHS)) {
     m.beginPath();
@@ -638,7 +639,7 @@ function drawAlcove(alc, color, stroke) {
   ctx.strokeStyle = stroke;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.arc(0, 0, alc.r, Math.PI * 0.85, Math.PI * 2.15);
+  ctx.arc(0, 0, alc.r, Math.PI * 0.8, Math.PI * 2.2);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
@@ -684,14 +685,14 @@ function draw() {
   ctx.strokeRect(20, 20, WORLD.w - 40, WORLD.h - 40);
 
   // Diagonal river band
-  ctx.strokeStyle = "rgba(56,174,224,.34)";
-  ctx.lineWidth = 190;
+  ctx.strokeStyle = "rgba(56,174,224,.32)";
+  ctx.lineWidth = 180;
   ctx.beginPath();
-  ctx.moveTo(150, 120);
-  ctx.lineTo(1850, 1280);
+  ctx.moveTo(120, 120);
+  ctx.lineTo(1880, 1280);
   ctx.stroke();
 
-  // 3 MOBA Lanes (Bottom+Right, Left+Top, Diagonal Mid)
+  // 3 MOBA Lanes
   for (const path of Object.values(LANE_PATHS)) {
     ctx.strokeStyle = "rgba(212,160,23,.48)";
     ctx.lineWidth = 72;
@@ -705,11 +706,11 @@ function draw() {
     ctx.stroke();
   }
 
-  // Arched boss alcoves (Airavat top-left, Kaaliya bottom-left)
+  // Arched boss alcoves
   drawAlcove(BOSS_ALCOVES.airavat, "rgba(255,241,184,.16)", "#eab308");
   drawAlcove(BOSS_ALCOVES.kaaliya, "rgba(109,40,217,.22)", "#a855f7");
 
-  // Bushes (including Dota-style border bushes)
+  // Bushes
   for (const b of state.bushes) {
     ctx.fillStyle = "rgba(38,118,58,.78)";
     ctx.strokeStyle = "rgba(154,230,130,.6)";
@@ -757,7 +758,7 @@ function draw() {
     ctx.beginPath(); ctx.arc(s.x, s.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
-  // Bots (colored strictly by team side)
+  // Bots
   for (const b of state.bots) {
     if (b.respawn > 0) continue;
     const isP = b.side === "pandava";
@@ -779,7 +780,7 @@ function draw() {
     ctx.beginPath(); ctx.arc(pr.x, pr.y, 7, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Player (with bush stealth shimmer + true shield bar)
+  // Player
   if (p.respawn <= 0) {
     const inBush = state.bushes.some((b) => Math.hypot(p.x - b.x, p.y - b.y) < b.r);
     ctx.save();
