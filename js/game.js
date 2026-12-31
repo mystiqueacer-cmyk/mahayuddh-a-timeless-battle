@@ -4,77 +4,83 @@ import { HERO_ROSTER } from "./heroes.js";
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const WORLD = { w: 2800, h: 1800 };
+const WORLD = { w: 3200, h: 2000 };
 const LANES = ["top", "mid", "bot"];
 
 const LANE_PATHS = {
   mid: [
-    { x: 340, y: 1480 },
-    { x: 1400, y: 900 },
-    { x: 2460, y: 320 }
+    { x: 360, y: 1640 },
+    { x: 1600, y: 1000 },
+    { x: 2840, y: 360 }
   ],
   top: [
-    { x: 340, y: 1480 },
-    { x: 340, y: 320 },
-    { x: 2460, y: 320 }
+    { x: 360, y: 1640 },
+    { x: 360, y: 360 },
+    { x: 2840, y: 360 }
   ],
   bot: [
-    { x: 340, y: 1480 },
-    { x: 2460, y: 1480 },
-    { x: 2460, y: 320 }
+    { x: 360, y: 1640 },
+    { x: 2840, y: 1640 },
+    { x: 2840, y: 360 }
   ]
 };
 
-// Concept-map pocket positions: A (upper-left cliff pocket), K (lower-right cliff pocket)
 const BOSS_ALCOVES = {
   airavat: { x: 260, y: 240, rx: 145, ry: 95, label: "AIRAVAT" },
-  kaaliya: { x: 2540, y: 1560, rx: 145, ry: 95, label: "KAALIYA" }
+  kaaliya: { x: 2940, y: 1760, rx: 145, ry: 95, label: "KAALIYA" }
 };
 
 const RIVER_WISP_SPOTS = {
-  left: { x: 1120, y: 740 },
-  right: { x: 1680, y: 1060 }
+  left: { x: 1260, y: 800 },
+  right: { x: 1940, y: 1200 }
 };
 
 const BEAST_POOL = [
-  { kind: "blue_buff", name: "Nila Wyrm", color: "#38bdf8", hp: 760, dmg: 34, atkRate: 1.35, range: 130 },
-  { kind: "red_buff", name: "Agni Boar", color: "#fb7185", hp: 820, dmg: 40, atkRate: 1.25, range: 125 },
-  { kind: "wolf", name: "Vana Hound", color: "#cbd5e1", hp: 520, dmg: 26, atkRate: 1.05, range: 115 },
-  { kind: "sprite", name: "Aranya Drake", color: "#a3e635", hp: 610, dmg: 30, atkRate: 1.45, range: 210 }
+  { kind: "blue_buff", name: "Nila Wyrm", color: "#38bdf8", hp: 780, dmg: 34, atkRate: 1.35, range: 125 },
+  { kind: "red_buff", name: "Agni Boar", color: "#fb7185", hp: 840, dmg: 40, atkRate: 1.25, range: 120 },
+  { kind: "wolf", name: "Vana Hound", color: "#cbd5e1", hp: 540, dmg: 26, atkRate: 1.05, range: 110 },
+  { kind: "sprite", name: "Aranya Drake", color: "#a3e635", hp: 620, dmg: 30, atkRate: 1.45, range: 195 }
 ];
 
+// Dedicated jungle pockets well away from lane corridors
 const LEFT_JUNGLE_ANCHORS = [
-  { x: 780, y: 1240 },
-  { x: 640, y: 760 }
+  { x: 860, y: 1320 },
+  { x: 760, y: 820 }
 ];
 
 const RIGHT_JUNGLE_ANCHORS = [
-  { x: 2020, y: 560 },
-  { x: 2180, y: 1020 },
-  { x: 1840, y: 1290 }
+  { x: 2340, y: 680 },
+  { x: 2460, y: 1160 },
+  { x: 2040, y: 1410 }
 ];
 
 function buildTowers() {
   const specs = [
-    { id: "p_top_3", side: "pandava", lane: "top", x: 340, y: 1160 },
-    { id: "p_top_2", side: "pandava", lane: "top", x: 340, y: 780 },
-    { id: "p_top_1", side: "pandava", lane: "top", x: 340, y: 450 },
-    { id: "p_mid_3", side: "pandava", lane: "mid", x: 675, y: 1298 },
-    { id: "p_mid_2", side: "pandava", lane: "mid", x: 970, y: 1137 },
-    { id: "p_mid_1", side: "pandava", lane: "mid", x: 1195, y: 1013 },
-    { id: "p_bot_3", side: "pandava", lane: "bot", x: 740, y: 1480 },
-    { id: "p_bot_2", side: "pandava", lane: "bot", x: 1250, y: 1480 },
-    { id: "p_bot_1", side: "pandava", lane: "bot", x: 1780, y: 1480 },
+    // Pandava (Blue)
+    { id: "p_top_3", side: "pandava", lane: "top", x: 360, y: 1300 },
+    { id: "p_top_2", side: "pandava", lane: "top", x: 360, y: 920 },
+    { id: "p_top_1", side: "pandava", lane: "top", x: 360, y: 540 },
 
-    { id: "k_top_3", side: "kaurava", lane: "top", x: 2060, y: 320 },
-    { id: "k_top_2", side: "kaurava", lane: "top", x: 1550, y: 320 },
-    { id: "k_top_1", side: "kaurava", lane: "top", x: 1020, y: 320 },
-    { id: "k_mid_3", side: "kaurava", lane: "mid", x: 2125, y: 502 },
-    { id: "k_mid_2", side: "kaurava", lane: "mid", x: 1830, y: 663 },
-    { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1605, y: 787 },
-    { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2460, y: 640 },
-    { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2460, y: 1020 },
-    { id: "k_bot_1", side: "kaurava", lane: "bot", x: 2460, y: 1320 }
+    { id: "p_mid_3", side: "pandava", lane: "mid", x: 730, y: 1448 },
+    { id: "p_mid_2", side: "pandava", lane: "mid", x: 1030, y: 1294 },
+    { id: "p_mid_1", side: "pandava", lane: "mid", x: 1320, y: 1144 },
+
+    { id: "p_bot_3", side: "pandava", lane: "bot", x: 800, y: 1640 },
+    { id: "p_bot_2", side: "pandava", lane: "bot", x: 1360, y: 1640 },
+    { id: "p_bot_1", side: "pandava", lane: "bot", x: 1940, y: 1640 },
+
+    // Kaurava (Red)
+    { id: "k_top_3", side: "kaurava", lane: "top", x: 2400, y: 360 },
+    { id: "k_top_2", side: "kaurava", lane: "top", x: 1840, y: 360 },
+    { id: "k_top_1", side: "kaurava", lane: "top", x: 1260, y: 360 },
+
+    { id: "k_mid_3", side: "kaurava", lane: "mid", x: 2470, y: 552 },
+    { id: "k_mid_2", side: "kaurava", lane: "mid", x: 2170, y: 706 },
+    { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1880, y: 856 },
+
+    { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2840, y: 700 },
+    { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2840, y: 1080 },
+    { id: "k_bot_1", side: "kaurava", lane: "bot", x: 2840, y: 1460 }
   ];
   return specs.map((t) => ({ ...t, hp: 1600, maxHp: 1600, range: 260, dmg: 75, cd: 0 }));
 }
@@ -94,7 +100,7 @@ function rollJungleBeasts() {
       alive: true,
       respawn: 0,
       atkCd: 0,
-      leashRadius: 300,
+      leashRadius: 230,
       aggroTarget: null
     };
   });
@@ -143,20 +149,20 @@ const state = {
     kaurava: { trueDmgTimer: 0, shield: 0 }
   },
   cores: {
-    pandava: { side: "pandava", x: 340, y: 1480, hp: 6000, maxHp: 6000, cd: 0 },
-    kaurava: { side: "kaurava", x: 2460, y: 320, hp: 6000, maxHp: 6000, cd: 0 }
+    pandava: { side: "pandava", x: 360, y: 1640, hp: 6000, maxHp: 6000, cd: 0 },
+    kaurava: { side: "kaurava", x: 2840, y: 360, hp: 6000, maxHp: 6000, cd: 0 }
   },
   bushes: [
-    // Inner lane & river bushes
-    { x: 1060, y: 1120, r: 66 },
-    { x: 1740, y: 680, r: 66 },
-    { x: 1220, y: 320, r: 62 },
-    { x: 1580, y: 1480, r: 62 },
-    // Dota-style outer border bushes before the perimeter wall
-    { x: 170, y: 900, r: 58 },
-    { x: 1400, y: 140, r: 58 },
-    { x: 2630, y: 900, r: 58 },
-    { x: 1400, y: 1660, r: 58 }
+    // Inner jungle flank bushes (clear of lane centers)
+    { x: 1180, y: 1260, r: 58 },
+    { x: 2020, y: 740, r: 58 },
+    { x: 1520, y: 500, r: 54 },
+    { x: 1680, y: 1500, r: 54 },
+    // Dota-style outer border bushes tucked outside the lane roads
+    { x: 135, y: 1000, r: 54 },
+    { x: 1600, y: 135, r: 54 },
+    { x: 3065, y: 1000, r: 54 },
+    { x: 1600, y: 1865, r: 54 }
   ],
   waveTimer: 1.5,
   lastDt: 0.016,
@@ -195,17 +201,17 @@ window.addEventListener("resize", resize);
 resize();
 
 function getZoom(vw, vh) {
-  return Math.max(0.55, Math.min(0.88, Math.min(vw / 1450, vh / 860)));
+  return Math.max(0.48, Math.min(0.76, Math.min(vw / 1650, vh / 980)));
 }
 
 function roleStats(role) {
   switch (role) {
-    case "MM": return { hp: 1020, spd: 265, atk: 95, range: 350 };
-    case "Warrior": return { hp: 1340, spd: 255, atk: 84, range: 155 };
-    case "Tank": return { hp: 1780, spd: 235, atk: 65, range: 140 };
-    case "Assassin": return { hp: 1080, spd: 285, atk: 104, range: 150 };
-    case "Mage": return { hp: 1000, spd: 250, atk: 90, range: 310 };
-    default: return { hp: 1160, spd: 255, atk: 80, range: 220 };
+    case "MM": return { hp: 1020, spd: 270, atk: 95, range: 350 };
+    case "Warrior": return { hp: 1340, spd: 260, atk: 84, range: 155 };
+    case "Tank": return { hp: 1780, spd: 240, atk: 65, range: 140 };
+    case "Assassin": return { hp: 1080, spd: 290, atk: 104, range: 150 };
+    case "Mage": return { hp: 1000, spd: 255, atk: 90, range: 310 };
+    default: return { hp: 1160, spd: 260, atk: 80, range: 220 };
   }
 }
 
@@ -220,20 +226,20 @@ function createUI() {
     font-family:system-ui,-apple-system,sans-serif; color:#f5ecd7;
   `;
   wrap.innerHTML = `
-    <div id="topBar" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);
-      background:rgba(12,15,24,.9);border:1px solid rgba(212,160,23,.72);padding:6px 14px;
+    <div id="topBar" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);
+      background:rgba(12,15,24,.9);border:1px solid rgba(212,160,23,.72);padding:5px 14px;
       border-radius:999px;font-size:12px;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45);">
       <span id="clock">00:00</span> · Blue <span id="pCore">6000</span> | Red <span id="kCore">6000</span>
       <span id="buffBadge" style="margin-left:8px;color:#7ef9ff;"></span>
       <span id="visionBadge" style="margin-left:8px;color:#a3e635;"></span>
       <span id="coreMode" style="margin-left:8px;color:#ffd166;"></span>
     </div>
-    <canvas id="miniMap" width="196" height="126" style="position:fixed;top:10px;right:14px;
-      width:196px;height:126px;background:rgba(11,18,16,.92);border:1.5px solid rgba(212,160,23,.8);
+    <canvas id="miniMap" width="192" height="120" style="position:fixed;top:8px;right:12px;
+      width:192px;height:120px;background:rgba(11,18,16,.92);border:1.5px solid rgba(212,160,23,.8);
       border-radius:8px;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.55);"></canvas>
-    <div id="banner" style="position:fixed;top:46px;left:50%;transform:translateX(-50%);
-      background:rgba(24,18,8,.94);border:1px solid #d4a017;padding:6px 14px;border-radius:8px;
-      font-size:12px;display:none;text-align:center;max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+    <div id="banner" style="position:fixed;top:40px;left:50%;transform:translateX(-50%);
+      background:rgba(24,18,8,.92);border:1px solid #d4a017;padding:4px 12px;border-radius:8px;
+      font-size:11px;display:none;text-align:center;max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
     <div id="lanePicker" style="position:fixed;inset:0;background:rgba(0,0,0,.76);
       display:none;align-items:center;justify-content:center;pointer-events:auto;">
       <div style="background:#121622;border:1.5px solid #d4a017;padding:18px;border-radius:12px;text-align:center;">
@@ -380,20 +386,20 @@ function startMatch() {
   state.ui.style.display = "block";
   const side = state.playerSide;
   const enemySide = side === "pandava" ? "kaurava" : "pandava";
-  const startPos = side === "pandava" ? { x: 440, y: 1410 } : { x: 2360, y: 390 };
+  const startPos = side === "pandava" ? { x: 480, y: 1560 } : { x: 2720, y: 440 };
   state.player = makeHeroEntity(state.selectedHero, side, startPos.x, startPos.y, "mid");
 
   const pool = HERO_ROSTER.filter((h) => h.id !== state.selectedHero.id);
   const slots = [
-    { side, lane: "top", x: 340, y: 1020 },
-    { side, lane: "bot", x: 960, y: 1480 },
-    { side, lane: "mid", x: 760, y: 1245 },
-    { side, lane: "top", x: 340, y: 620 },
-    { side: enemySide, lane: "mid", x: 2040, y: 555 },
-    { side: enemySide, lane: "top", x: 1840, y: 320 },
-    { side: enemySide, lane: "bot", x: 2460, y: 880 },
-    { side: enemySide, lane: "mid", x: 2220, y: 460 },
-    { side: enemySide, lane: "bot", x: 2460, y: 1220 }
+    { side, lane: "top", x: 360, y: 1120 },
+    { side, lane: "bot", x: 1080, y: 1640 },
+    { side, lane: "mid", x: 860, y: 1380 },
+    { side, lane: "top", x: 360, y: 680 },
+    { side: enemySide, lane: "mid", x: 2340, y: 620 },
+    { side: enemySide, lane: "top", x: 2120, y: 360 },
+    { side: enemySide, lane: "bot", x: 2840, y: 920 },
+    { side: enemySide, lane: "mid", x: 2560, y: 500 },
+    { side: enemySide, lane: "bot", x: 2840, y: 1320 }
   ];
   state.bots = slots.map((slot, idx) => {
     const h = pool[idx % pool.length];
@@ -401,7 +407,7 @@ function startMatch() {
   });
 
   queueWave();
-  setBanner("A upper-left · K lower-right · 18 towers · 2L/3R jungle · 3m Wisp.");
+  setBanner("Locked baseline: 2L/3R camps · Clean bushes · 18 towers.", 3.5);
   state.started = true;
 }
 
@@ -528,7 +534,7 @@ function applyDamage(target, amount, attackerSide, isTrue = false, attackerEntit
   }
 }
 
-function nearestEnemy(actor, maxDist = 450) {
+function nearestEnemy(actor, maxDist = 450, includeJungle = false) {
   let best = null, bestD = maxDist;
   for (const u of state.units) if (u.side !== actor.side && u.hp > 0) {
     const d = Math.hypot(u.x - actor.x, u.y - actor.y);
@@ -538,13 +544,15 @@ function nearestEnemy(actor, maxDist = 450) {
     const d = Math.hypot(b.x - actor.x, b.y - actor.y);
     if (d < bestD) { bestD = d; best = b; }
   }
-  for (const j of state.beasts) if (j.alive && j.hp > 0) {
-    const d = Math.hypot(j.x - actor.x, j.y - actor.y);
-    if (d < bestD) { bestD = d; best = j; }
-  }
-  if (state.wisp.active && state.wisp.hp > 0) {
-    const d = Math.hypot(state.wisp.x - actor.x, state.wisp.y - actor.y);
-    if (d < bestD) { bestD = d; best = state.wisp; }
+  if (includeJungle) {
+    for (const j of state.beasts) if (j.alive && j.hp > 0) {
+      const d = Math.hypot(j.x - actor.x, j.y - actor.y);
+      if (d < bestD) { bestD = d; best = j; }
+    }
+    if (state.wisp.active && state.wisp.hp > 0) {
+      const d = Math.hypot(state.wisp.x - actor.x, state.wisp.y - actor.y);
+      if (d < bestD) { bestD = d; best = state.wisp; }
+    }
   }
   return best;
 }
@@ -553,7 +561,7 @@ function useAttack() {
   const p = state.player;
   if (!p || p.respawn > 0 || state.cds.atk > 0) return;
   state.cds.atk = state.maxCds.atk;
-  const target = nearestEnemy(p, p.range + 75);
+  const target = nearestEnemy(p, p.range + 75, true);
   let dx = p.facingX, dy = p.facingY;
   if (target) {
     const len = Math.hypot(target.x - p.x, target.y - p.y) || 1;
@@ -631,8 +639,8 @@ function update(dt) {
   if (p.respawn > 0) {
     if ((p.respawn -= dt) <= 0) {
       p.hp = p.maxHp;
-      p.x = p.side === "pandava" ? 440 : 2360;
-      p.y = p.side === "pandava" ? 1410 : 390;
+      p.x = p.side === "pandava" ? 480 : 2720;
+      p.y = p.side === "pandava" ? 1560 : 440;
     }
   } else {
     let mx = state.joy.dx, my = state.joy.dy;
@@ -673,18 +681,18 @@ function update(dt) {
 
   for (const b of state.bots) {
     if (b.respawn > 0) {
-      if ((b.respawn -= dt) <= 0) { b.hp = b.maxHp; b.x = b.side === "pandava" ? 440 : 2360; b.y = b.side === "pandava" ? 1410 : 390; }
+      if ((b.respawn -= dt) <= 0) { b.hp = b.maxHp; b.x = b.side === "pandava" ? 480 : 2720; b.y = b.side === "pandava" ? 1560 : 440; }
       continue;
     }
     if (b.hp <= 0) { b.respawn = 9; continue; }
-    const target = nearestEnemy(b, b.range + 40);
+    // Bots only fight lane targets (never pull jungle camps randomly)
+    const target = nearestEnemy(b, b.range + 40, false);
     const path = LANE_PATHS[b.lane] || LANE_PATHS.mid;
     const goal = target ? target : (b.side === "pandava" ? path[path.length - 1] : path[0]);
     const dx = goal.x - b.x, dy = goal.y - b.y, dist = Math.hypot(dx, dy) || 1;
     if (dist > b.range * 0.85) { b.x += (dx / dist) * b.spd * 0.62 * dt; b.y += (dy / dist) * b.spd * 0.62 * dt; }
     b.atkCd = Math.max(0, b.atkCd - dt);
     if (target && dist <= b.range + 25 && b.atkCd === 0) {
-      if (target.kind) target.aggroTarget = b;
       applyDamage(target, b.atk * 0.28, b.side, false, b);
       b.atkCd = 1.45;
     }
@@ -937,7 +945,7 @@ function draw() {
 
   ctx.strokeStyle = "#525c68"; ctx.lineWidth = 34; ctx.strokeRect(24, 24, WORLD.w - 48, WORLD.h - 48);
   ctx.strokeStyle = "rgba(56,174,224,.30)"; ctx.lineWidth = 220;
-  ctx.beginPath(); ctx.moveTo(160, 160); ctx.lineTo(2640, 1640); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(160, 160); ctx.lineTo(3040, 1840); ctx.stroke();
 
   const vis = state.jungleVision[p.side];
   if (vis.timer > 0) {
@@ -953,7 +961,7 @@ function draw() {
     ctx.strokeStyle = "#635237"; ctx.lineWidth = 66; ctx.stroke();
   }
 
-  // Rock pockets for A & K (clean ellipses, no wedges)
+  // Rock pockets for A & K
   drawRockPocket(BOSS_ALCOVES.airavat, "rgba(34,48,40,.88)", "#4ade80");
   drawRockPocket(BOSS_ALCOVES.kaaliya, "rgba(52,26,28,.88)", "#ef4444");
 
@@ -966,7 +974,10 @@ function draw() {
   drawCastle(state.cores.pandava);
   drawCastle(state.cores.kaurava);
 
+  // Camp rings + jungle beasts
   for (const j of state.beasts) {
+    ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(j.homeX, j.homeY, 64, 0, Math.PI * 2); ctx.stroke();
     if (!j.alive) continue;
     ctx.fillStyle = j.color; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(j.x, j.y, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
