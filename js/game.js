@@ -38,14 +38,26 @@ const ASSET_PATHS = {
 };
 
 const assetCache = new Map();
-function loadAsset(src) {
-  if (!src) return null;
-  if (assetCache.has(src)) return assetCache.get(src);
+function loadAsset(src, onDone) {
+  if (!src) {
+    onDone?.();
+    return null;
+  }
+  if (assetCache.has(src)) {
+    const existing = assetCache.get(src);
+    if (existing.ready || existing.failed) onDone?.();
+    return existing;
+  }
   const img = new Image();
   img.decoding = "async";
   const entry = { img, ready: false, failed: false };
-  img.onload = () => { entry.ready = true; };
-  img.onerror = () => { entry.failed = true; };
+  const finish = (ok) => {
+    entry.ready = ok;
+    entry.failed = !ok;
+    onDone?.();
+  };
+  img.onload = () => finish(true);
+  img.onerror = () => finish(false);
   img.src = src;
   assetCache.set(src, entry);
   return entry;
@@ -56,10 +68,21 @@ function getReadyImage(src) {
   return entry && entry.ready && !entry.failed ? entry.img : null;
 }
 
-function preloadAssets() {
-  loadAsset(ASSET_PATHS.map);
-  Object.values(ASSET_PATHS.portraits).forEach(loadAsset);
-  Object.values(ASSET_PATHS.sprites).forEach(loadAsset);
+function preloadAssets(onProgress) {
+  const uniqueUrls = Array.from(new Set([
+    ASSET_PATHS.map,
+    ...Object.values(ASSET_PATHS.portraits),
+    ...Object.values(ASSET_PATHS.sprites)
+  ]));
+  let done = 0;
+  const total = uniqueUrls.length || 1;
+  onProgress?.(0, total);
+  uniqueUrls.forEach((src) => {
+    loadAsset(src, () => {
+      done += 1;
+      onProgress?.(done, total);
+    });
+  });
 }
 
 function portraitForHero(hero) {
@@ -111,24 +134,24 @@ const MINOR_BEAST_POOL = [
 function buildTowers() {
   const specs = [
     { id: "p_top_3", side: "pandava", lane: "top", x: 320, y: 1240 },
-    { id: "p_top_2", side: "pandava", lane: "top", x: 320, y: 900 },
-    { id: "p_top_1", side: "pandava", lane: "top", x: 340, y: 520 },
+    { id: "p_top_2", side: "pandava", lane: "top", x: 320, y: 880 },
+    { id: "p_top_1", side: "pandava", lane: "top", x: 316, y: 507 },
     { id: "p_mid_3", side: "pandava", lane: "mid", x: 730, y: 1448 },
     { id: "p_mid_2", side: "pandava", lane: "mid", x: 1030, y: 1294 },
     { id: "p_mid_1", side: "pandava", lane: "mid", x: 1320, y: 1144 },
-    { id: "p_bot_3", side: "pandava", lane: "bot", x: 820, y: 1735 },
-    { id: "p_bot_2", side: "pandava", lane: "bot", x: 1380, y: 1735 },
-    { id: "p_bot_1", side: "pandava", lane: "bot", x: 1960, y: 1735 },
+    { id: "p_bot_3", side: "pandava", lane: "bot", x: 820, y: 1847 },
+    { id: "p_bot_2", side: "pandava", lane: "bot", x: 1599, y: 1847 },
+    { id: "p_bot_1", side: "pandava", lane: "bot", x: 1944, y: 1725 },
 
     { id: "k_top_3", side: "kaurava", lane: "top", x: 2380, y: 265 },
-    { id: "k_top_2", side: "kaurava", lane: "top", x: 1820, y: 265 },
-    { id: "k_top_1", side: "kaurava", lane: "top", x: 1240, y: 265 },
+    { id: "k_top_2", side: "kaurava", lane: "top", x: 1809, y: 263 },
+    { id: "k_top_1", side: "kaurava", lane: "top", x: 1214, y: 270 },
     { id: "k_mid_3", side: "kaurava", lane: "mid", x: 2470, y: 552 },
     { id: "k_mid_2", side: "kaurava", lane: "mid", x: 2170, y: 706 },
     { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1880, y: 856 },
     { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2880, y: 760 },
     { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2880, y: 1100 },
-    { id: "k_bot_1", side: "kaurava", lane: "bot", x: 2860, y: 1480 }
+    { id: "k_bot_1", side: "kaurava", lane: "bot", x: 2856, y: 1464 }
   ];
   return specs.map((t) => ({ ...t, hp: 1600, maxHp: 1600, range: 260, dmg: 75, cd: 0 }));
 }
@@ -143,10 +166,10 @@ function makeBeast(id, zone, tpl, anchor, isBuff) {
 
 function rollJungleBeasts() {
   return [
-    makeBeast("p_blue", "left", BUFF_TEMPLATES.blue, { x: 760, y: 820 }, true),
-    makeBeast("p_red", "left", BUFF_TEMPLATES.red, { x: 1160, y: 1540 }, true),
-    makeBeast("k_blue", "right", BUFF_TEMPLATES.blue, { x: 2440, y: 1180 }, true),
-    makeBeast("k_red", "right", BUFF_TEMPLATES.red, { x: 2040, y: 460 }, true),
+    makeBeast("p_blue", "left", BUFF_TEMPLATES.blue, { x: 762, y: 806 }, true),
+    makeBeast("p_red", "left", BUFF_TEMPLATES.red, { x: 1143, y: 1501 }, true),
+    makeBeast("k_blue", "right", BUFF_TEMPLATES.blue, { x: 2438, y: 1194 }, true),
+    makeBeast("k_red", "right", BUFF_TEMPLATES.red, { x: 2057, y: 499 }, true),
     makeBeast("p_minor", "left", MINOR_BEAST_POOL[0], { x: 860, y: 1320 }, false),
     makeBeast("k_minor", "right", MINOR_BEAST_POOL[1], { x: 2340, y: 680 }, false)
   ];
@@ -414,6 +437,7 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 function showHeroPicker() {
+  if (document.getElementById("heroPicker")) return;
   const picker = document.createElement("div");
   picker.id = "heroPicker";
   picker.style.cssText = `
@@ -482,6 +506,48 @@ function showHeroPicker() {
   });
 }
 
+async function enterFullscreenLandscape() {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => document.documentElement.requestFullscreen());
+    }
+  } catch (_) {}
+  try {
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock("landscape");
+    }
+  } catch (_) {}
+}
+
+function initSplashGate() {
+  const splash = document.getElementById("splashScreen");
+  const bar = document.getElementById("splashBar");
+  const status = document.getElementById("splashStatus");
+  const btn = document.getElementById("enterGameBtn");
+
+  preloadAssets((done, total) => {
+    const pct = Math.max(15, Math.round((done / total) * 100));
+    if (bar) bar.style.width = `${pct}%`;
+    if (status) {
+      status.textContent = done >= total
+        ? "Assets ready"
+        : `Loading assets (${done}/${total})...`;
+    }
+  });
+
+  if (!splash || !btn) {
+    showHeroPicker();
+    return;
+  }
+
+  btn.addEventListener("click", async () => {
+    await enterFullscreenLandscape();
+    resize();
+    splash.remove();
+    showHeroPicker();
+  });
+}
+
 function makeHeroEntity(hero, side, x, y, roleSlot) {
   const st = roleStats(hero.role);
   const lane = roleSlot === "jungle" || roleSlot === "roam" ? "mid" : roleSlot;
@@ -494,7 +560,6 @@ function makeHeroEntity(hero, side, x, y, roleSlot) {
 }
 
 function startMatch() {
-  preloadAssets();
   createUI();
   state.ui.style.display = "block";
   const side = state.playerSide;
@@ -540,7 +605,7 @@ function startMatch() {
 
   state.bots = bots;
   queueWave();
-  setBanner("5-role split active · Side-locked jungle route & DBG tap coords ready.", 3.5);
+  setBanner("5-role split active · Tapped tower & buff anchors applied.", 3.5);
   state.started = true;
 }
 
@@ -1387,5 +1452,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-preloadAssets();
-showHeroPicker();
+initSplashGate();
