@@ -7,6 +7,66 @@ const ctx = canvas.getContext("2d");
 const WORLD = { w: 3200, h: 2000 };
 const LANES = ["top", "mid", "bot"];
 
+const ASSET_PATHS = {
+  map: "./assets/maps/kurukshetra_iso.png",
+  portraits: {
+    arjuna: "./assets/portraits/arjun.png",
+    arjun: "./assets/portraits/arjun.png",
+    bheema: "./assets/portraits/bheema.png",
+    bhishma: "./assets/portraits/bhishma.png",
+    abhimanyu: "./assets/portraits/abhimanyu.png",
+    puravi: "./assets/portraits/puravi.png",
+    karna: "./assets/portraits/karna.png",
+    duryodhana: "./assets/portraits/duryodhana.png",
+    dushashana: "./assets/portraits/duhshashana.png",
+    duhshashana: "./assets/portraits/duhshashana.png",
+    shakuni: "./assets/portraits/shakuni.png",
+    holika: "./assets/portraits/holika.png"
+  },
+  sprites: {
+    pandava_tower: "./assets/sprites/pandav_tower.png",
+    kaurava_tower: "./assets/sprites/kaurav_tower.png",
+    pandava_core: "./assets/sprites/pandav_core.png",
+    kaurava_core: "./assets/sprites/kaurav_core.png",
+    blue_buff: "./assets/sprites/blue_buff.png",
+    red_buff: "./assets/sprites/red_buff.png",
+    pandava_minion: "./assets/sprites/human_minion.png",
+    kaurava_minion: "./assets/sprites/narayani_minion.png"
+  }
+};
+
+const assetCache = new Map();
+function loadAsset(src) {
+  if (!src) return null;
+  if (assetCache.has(src)) return assetCache.get(src);
+  const img = new Image();
+  img.decoding = "async";
+  const entry = { img, ready: false, failed: false };
+  img.onload = () => { entry.ready = true; };
+  img.onerror = () => { entry.failed = true; };
+  img.src = src;
+  assetCache.set(src, entry);
+  return entry;
+}
+
+function getReadyImage(src) {
+  const entry = loadAsset(src);
+  return entry && entry.ready && !entry.failed ? entry.img : null;
+}
+
+function preloadAssets() {
+  loadAsset(ASSET_PATHS.map);
+  Object.values(ASSET_PATHS.portraits).forEach(loadAsset);
+  Object.values(ASSET_PATHS.sprites).forEach(loadAsset);
+}
+
+function portraitForHero(hero) {
+  const key = String(hero?.id || hero?.name || "").toLowerCase();
+  if (ASSET_PATHS.portraits[key]) return ASSET_PATHS.portraits[key];
+  const first = key.split(/\s+/)[0];
+  return ASSET_PATHS.portraits[first] || null;
+}
+
 const LANE_PATHS = {
   mid: [
     { x: 360, y: 1640 },
@@ -45,7 +105,6 @@ const MINOR_BEAST_POOL = [
   { kind: "sprite", name: "Aranya Drake", color: "#a3e635", hp: 620, dmg: 30, atkRate: 1.45, range: 195 }
 ];
 
-// Point-mirrored base coordinates around (WORLD.w/2, WORLD.h/2) = (1600, 1000)
 const MIRROR_CAMP_PAIRS = [
   { id: "buff_blue", tpl: BUFF_TEMPLATES.blue, a: { x: 760, y: 820 }, zoneA: "left", zoneB: "right" },
   { id: "buff_red", tpl: BUFF_TEMPLATES.red, a: { x: 1960, y: 1460 }, zoneA: "right", zoneB: "left" },
@@ -84,20 +143,9 @@ function buildTowers() {
 
 function makeBeast(id, zone, tpl, anchor, isBuff) {
   return {
-    id,
-    zone,
-    isBuff,
-    ...tpl,
-    homeX: anchor.x,
-    homeY: anchor.y,
-    x: anchor.x,
-    y: anchor.y,
-    maxHp: tpl.hp,
-    alive: true,
-    respawn: 0,
-    atkCd: 0,
-    leashRadius: 240,
-    aggroTarget: null
+    id, zone, isBuff, ...tpl,
+    homeX: anchor.x, homeY: anchor.y, x: anchor.x, y: anchor.y,
+    maxHp: tpl.hp, alive: true, respawn: 0, atkCd: 0, leashRadius: 240, aggroTarget: null
   };
 }
 
@@ -131,19 +179,10 @@ const state = {
   towers: buildTowers(),
   beasts: rollJungleBeasts(),
   wisp: {
-    active: false,
-    sideSpot: "left",
-    nextSpawnSec: 180,
-    spawnCount: 0,
-    x: RIVER_WISP_SPOTS.left.x,
-    y: RIVER_WISP_SPOTS.left.y,
-    hp: 650,
-    maxHp: 650
+    active: false, sideSpot: "left", nextSpawnSec: 180, spawnCount: 0,
+    x: RIVER_WISP_SPOTS.left.x, y: RIVER_WISP_SPOTS.left.y, hp: 650, maxHp: 650
   },
-  jungleVision: {
-    pandava: { zone: null, timer: 0 },
-    kaurava: { zone: null, timer: 0 }
-  },
+  jungleVision: { pandava: { zone: null, timer: 0 }, kaurava: { zone: null, timer: 0 } },
   units: [],
   spawnQueue: [],
   projectiles: [],
@@ -162,14 +201,10 @@ const state = {
     kaurava: { side: "kaurava", x: 2840, y: 360, hp: 6000, maxHp: 6000, cd: 0 }
   },
   bushes: [
-    { x: 1180, y: 1260, r: 58 },
-    { x: 2020, y: 740, r: 58 },
-    { x: 1520, y: 500, r: 54 },
-    { x: 1680, y: 1500, r: 54 },
-    { x: 135, y: 1000, r: 54 },
-    { x: 1600, y: 135, r: 54 },
-    { x: 3065, y: 1000, r: 54 },
-    { x: 1600, y: 1865, r: 54 }
+    { x: 1180, y: 1260, r: 58 }, { x: 2020, y: 740, r: 58 },
+    { x: 1520, y: 500, r: 54 }, { x: 1680, y: 1500, r: 54 },
+    { x: 135, y: 1000, r: 54 }, { x: 1600, y: 135, r: 54 },
+    { x: 3065, y: 1000, r: 54 }, { x: 1600, y: 1865, r: 54 }
   ],
   waveTimer: 1.5,
   lastDt: 0.016,
@@ -231,7 +266,7 @@ function buildTeamRoles(playerRole) {
     playerRole === "Mage" ? "mid" : "top";
   const idx = roles.indexOf(preferred);
   if (idx >= 0) roles.splice(idx, 1);
-  return roles; // 4 bot assignments so player + 4 bots = 1 top, 1 mid, 1 bot, 1 jungle, 1 roam
+  return roles;
 }
 
 function createUI() {
@@ -354,21 +389,27 @@ function showHeroPicker() {
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
     padding:14px; color:#f5ecd7; font-family:system-ui,sans-serif;
   `;
-  const cards = HERO_ROSTER.map((h, i) => `
-    <button data-idx="${i}" class="hpCard" style="padding:9px 11px;border-radius:10px;
-      border:1px solid ${i === 0 ? "#ffd166" : "#3a455c"};background:#141b2c;color:#fff;
-      text-align:left;min-width:136px;">
-      <div style="font-weight:700;">${h.name}</div>
-      <div style="font-size:11px;color:#d4a017;">${h.role}</div>
-    </button>
-  `).join("");
+  const cards = HERO_ROSTER.map((h, i) => {
+    const pSrc = portraitForHero(h);
+    return `
+      <button data-idx="${i}" class="hpCard" style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;
+        border:1px solid ${i === 0 ? "#ffd166" : "#3a455c"};background:#141b2c;color:#fff;
+        text-align:left;min-width:152px;">
+        ${pSrc ? `<img src="${pSrc}" alt="${h.name}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid #d4a017;flex-shrink:0;" onerror="this.style.display='none'">` : ""}
+        <div>
+          <div style="font-weight:700;font-size:13px;">${h.name}</div>
+          <div style="font-size:11px;color:#d4a017;">${h.role}</div>
+        </div>
+      </button>
+    `;
+  }).join("");
   picker.innerHTML = `
     <div style="font-size:17px;font-weight:700;">5v5 Timeline Draft — Any Hero, Any Side</div>
     <div style="display:flex;gap:8px;align-items:center;">
       <button id="sideBlue" style="padding:6px 14px;border-radius:999px;border:1.5px solid #60a5fa;background:#1d4ed8;color:#fff;font-weight:700;">BLUE SIDE</button>
       <button id="sideRed" style="padding:6px 14px;border-radius:999px;border:1.5px solid #555;background:#1a1e2b;color:#fff;font-weight:700;">RED SIDE</button>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;max-width:780px;justify-content:center;">${cards}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;max-width:820px;justify-content:center;">${cards}</div>
     <button id="startMatchBtn" style="padding:11px 28px;border:0;border-radius:8px;
       background:#d4a017;color:#0b0d14;font-weight:800;font-size:15px;">ENTER KURUKSHETRA</button>
   `;
@@ -412,6 +453,7 @@ function makeHeroEntity(hero, side, x, y, roleSlot) {
 }
 
 function startMatch() {
+  preloadAssets();
   createUI();
   state.ui.style.display = "block";
   const side = state.playerSide;
@@ -457,7 +499,7 @@ function startMatch() {
 
   state.bots = bots;
   queueWave();
-  setBanner("5-role split active (top/mid/bot/jungle/roam) · Mirrored buffs.", 3.5);
+  setBanner("5-role split active · Portraits & sprites loaded.", 3.5);
   state.started = true;
 }
 
@@ -599,6 +641,22 @@ function applyDamage(target, amount, attackerSide, isTrue = false, attackerEntit
   }
 }
 
+function nearestEnemyHero(actor, maxDist = 280) {
+  let best = null, bestD = maxDist;
+  const p = state.player;
+  if (p && p.side !== actor.side && p.respawn <= 0 && p.hp > 0) {
+    const d = Math.hypot(p.x - actor.x, p.y - actor.y);
+    if (d < bestD) { bestD = d; best = p; }
+  }
+  for (const b of state.bots) {
+    if (b.side !== actor.side && b.respawn <= 0 && b.hp > 0) {
+      const d = Math.hypot(b.x - actor.x, b.y - actor.y);
+      if (d < bestD) { bestD = d; best = b; }
+    }
+  }
+  return best;
+}
+
 function nearestEnemy(actor, maxDist = 450, includeJungle = false) {
   let best = null, bestD = maxDist;
   for (const u of state.units) if (u.side !== actor.side && u.hp > 0) {
@@ -673,10 +731,21 @@ function updateBotRole(b, dt) {
   const path = LANE_PATHS[b.lane] || LANE_PATHS.mid;
 
   if (b.roleSlot === "jungle") {
+    // Contest nearby enemy heroes (including player) before retreating to camp farming
+    const threat = nearestEnemyHero(b, 280);
+    if (threat) {
+      const dx = threat.x - b.x, dy = threat.y - b.y, d = Math.hypot(dx, dy) || 1;
+      b.facingX = dx / d; b.facingY = dy / d;
+      if (d > b.range * 0.85) { b.x += (dx / d) * b.spd * 0.76 * dt; b.y += (dy / d) * b.spd * 0.76 * dt; }
+      else if (b.atkCd === 0) { applyDamage(threat, b.atk * 0.42, b.side, false, b); b.atkCd = 1.15; }
+      return;
+    }
+
     const homeZone = b.side === "pandava" ? "left" : "right";
     const camp = state.beasts.find((j) => j.zone === homeZone && j.alive);
     if (camp) {
       const dx = camp.homeX - b.x, dy = camp.homeY - b.y, d = Math.hypot(dx, dy) || 1;
+      b.facingX = dx / d; b.facingY = dy / d;
       if (d > b.range * 0.85) { b.x += (dx / d) * b.spd * 0.68 * dt; b.y += (dy / d) * b.spd * 0.68 * dt; }
       else if (b.atkCd === 0) { camp.aggroTarget = b; applyDamage(camp, b.atk * 0.35, b.side, false, b); b.atkCd = 1.25; }
       return;
@@ -686,6 +755,7 @@ function updateBotRole(b, dt) {
   const target = nearestEnemy(b, b.range + 45, b.roleSlot === "jungle");
   if (target) {
     const dx = target.x - b.x, dy = target.y - b.y, d = Math.hypot(dx, dy) || 1;
+    b.facingX = dx / d; b.facingY = dy / d;
     if (d > b.range * 0.82) { b.x += (dx / d) * b.spd * 0.62 * dt; b.y += (dy / d) * b.spd * 0.62 * dt; }
     else if (b.atkCd === 0) {
       if (target.kind) target.aggroTarget = b;
@@ -698,7 +768,7 @@ function updateBotRole(b, dt) {
   if (b.roleSlot === "roam") {
     const midPt = path[1];
     const dx = midPt.x - b.x, dy = midPt.y - b.y, d = Math.hypot(dx, dy) || 1;
-    if (d > 140) { b.x += (dx / d) * b.spd * 0.72 * dt; b.y += (dy / d) * b.spd * 0.72 * dt; return; }
+    if (d > 140) { b.facingX = dx / d; b.facingY = dy / d; b.x += (dx / d) * b.spd * 0.72 * dt; b.y += (dy / d) * b.spd * 0.72 * dt; return; }
   }
 
   const wpPt = path[Math.max(0, Math.min(path.length - 1, b.wp))];
@@ -707,6 +777,7 @@ function updateBotRole(b, dt) {
     const next = b.wp + (reverse ? -1 : 1);
     if (next >= 0 && next < path.length) b.wp = next;
   } else {
+    b.facingX = dx / d; b.facingY = dy / d;
     b.x += (dx / d) * b.spd * 0.64 * dt;
     b.y += (dy / d) * b.spd * 0.64 * dt;
   }
@@ -975,24 +1046,63 @@ function drawHpBar(x, y, w, ratio, color, shield = 0) {
   }
 }
 
+function drawCircularPortrait(entity, radius, ringColor, alpha = 1) {
+  const img = getReadyImage(portraitForHero(entity));
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.arc(entity.x, entity.y, radius, 0, Math.PI * 2);
+  ctx.closePath();
+  if (img) {
+    ctx.save();
+    ctx.clip();
+    const s = radius * 2.15;
+    ctx.drawImage(img, entity.x - s / 2, entity.y - s / 2, s, s);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = entity.side === "pandava" ? "#2563eb" : "#dc2626";
+    ctx.fill();
+  }
+  ctx.strokeStyle = ringColor;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSpriteOrCircle(img, x, y, size, fallbackColor, strokeColor) {
+  if (img) {
+    ctx.save();
+    ctx.drawImage(img, x - size / 2, y - size / 2, size, size);
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = fallbackColor;
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
 function drawMiniMap() {
   if (!state.miniCtx) return;
   const m = state.miniCtx, mw = state.miniCanvas.width, mh = state.miniCanvas.height;
   m.clearRect(0, 0, mw, mh);
-  m.fillStyle = "#15231c";
-  m.fillRect(0, 0, mw, mh);
+  const mapImg = getReadyImage(ASSET_PATHS.map);
+  if (mapImg) {
+    m.globalAlpha = 0.72;
+    m.drawImage(mapImg, 0, 0, mw, mh);
+    m.globalAlpha = 1;
+  } else {
+    m.fillStyle = "#15231c";
+    m.fillRect(0, 0, mw, mh);
+  }
 
   const vis = state.jungleVision[state.player.side];
   if (vis.timer > 0) {
-    m.fillStyle = "rgba(163,230,53,.16)";
+    m.fillStyle = "rgba(163,230,53,.18)";
     m.fillRect(vis.zone === "left" ? 0 : mw * 0.5, 0, mw * 0.5, mh);
-  }
-
-  m.strokeStyle = "rgba(212,160,23,.68)"; m.lineWidth = 2;
-  for (const path of Object.values(LANE_PATHS)) {
-    m.beginPath();
-    path.forEach((pt, idx) => { const mx = (pt.x / WORLD.w) * mw, my = (pt.y / WORLD.h) * mh; idx === 0 ? m.moveTo(mx, my) : m.lineTo(mx, my); });
-    m.stroke();
   }
 
   const dot = (wx, wy, r, col) => { m.fillStyle = col; m.beginPath(); m.arc((wx / WORLD.w) * mw, (wy / WORLD.h) * mh, r, 0, Math.PI * 2); m.fill(); };
@@ -1017,33 +1127,29 @@ function drawRockPocket(alc, fillColor, rimColor) {
 
 function drawTower(t) {
   const isP = t.side === "pandava";
-  ctx.save(); ctx.translate(t.x, t.y);
-  ctx.strokeStyle = isP ? "rgba(96,165,250,.18)" : "rgba(248,113,113,.18)"; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(0, 0, t.range, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = isP ? "#2563eb" : "#dc2626"; ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  const img = getReadyImage(isP ? ASSET_PATHS.sprites.pandava_tower : ASSET_PATHS.sprites.kaurava_tower);
+  ctx.save();
+  ctx.strokeStyle = isP ? "rgba(96,165,250,.18)" : "rgba(248,113,113,.18)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(t.x, t.y, t.range, 0, Math.PI * 2); ctx.stroke();
+  drawSpriteOrCircle(img, t.x, t.y, 68, isP ? "#2563eb" : "#dc2626", "#fde68a");
   ctx.fillStyle = "#fff"; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center";
-  ctx.fillText(t.id.slice(-1) === "1" ? "T1" : t.id.slice(-1) === "2" ? "T2" : "T3", 0, 3);
+  ctx.fillText(t.id.slice(-1) === "1" ? "T1" : t.id.slice(-1) === "2" ? "T2" : "T3", t.x, t.y + 30);
   ctx.restore();
-  drawHpBar(t.x, t.y - 34, 48, t.hp / t.maxHp, isP ? "#60a5fa" : "#f87171");
+  drawHpBar(t.x, t.y - 44, 48, t.hp / t.maxHp, isP ? "#60a5fa" : "#f87171");
 }
 
 function drawCastle(c) {
   const isP = c.side === "pandava";
-  ctx.save(); ctx.translate(c.x, c.y);
-  ctx.fillStyle = isP ? "#1d4ed8" : "#991b1b"; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 4;
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; i === 0 ? ctx.moveTo(Math.cos(a) * 56, Math.sin(a) * 56) : ctx.lineTo(Math.cos(a) * 56, Math.sin(a) * 56); }
-  ctx.closePath(); ctx.fill(); ctx.stroke();
+  const img = getReadyImage(isP ? ASSET_PATHS.sprites.pandava_core : ASSET_PATHS.sprites.kaurava_core);
+  drawSpriteOrCircle(img, c.x, c.y, 138, isP ? "#1d4ed8" : "#991b1b", "#ffd166");
   ctx.fillStyle = "#fff3c4"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
-  ctx.fillText(isP ? "BLUE" : "RED", 0, 4);
-  ctx.restore();
-  drawHpBar(c.x, c.y - 74, 96, c.hp / c.maxHp, isP ? "#60a5fa" : "#f87171");
+  ctx.fillText(isP ? "BLUE CORE" : "RED CORE", c.x, c.y + 62);
+  drawHpBar(c.x, c.y - 78, 96, c.hp / c.maxHp, isP ? "#60a5fa" : "#f87171");
 }
 
 function drawDebugOverlay() {
   ctx.save();
-  // Mirror center crosshair
   ctx.strokeStyle = "rgba(255,255,255,.22)";
   ctx.setLineDash([8, 8]);
   ctx.beginPath();
@@ -1054,12 +1160,12 @@ function drawDebugOverlay() {
 
   for (const j of state.beasts) {
     ctx.fillStyle = "#fde047"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
-    ctx.fillText(`${j.id} (${j.zone})`, j.homeX, j.homeY + 34);
+    ctx.fillText(`${j.id} (${j.zone})`, j.homeX, j.homeY + 38);
   }
   for (const b of state.bots) {
     if (b.respawn > 0) continue;
     ctx.fillStyle = "#7ef9ff"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
-    ctx.fillText(`[${b.roleSlot} wp:${b.wp}]`, b.x, b.y + 30);
+    ctx.fillText(`[${b.roleSlot} wp:${b.wp}]`, b.x, b.y + 34);
   }
   ctx.restore();
 }
@@ -1080,29 +1186,32 @@ function draw() {
   ctx.scale(zoom, zoom);
   ctx.translate(-camX, -camY);
 
-  ctx.strokeStyle = "#525c68"; ctx.lineWidth = 34; ctx.strokeRect(24, 24, WORLD.w - 48, WORLD.h - 48);
-  ctx.strokeStyle = "rgba(56,174,224,.30)"; ctx.lineWidth = 220;
-  ctx.beginPath(); ctx.moveTo(160, 160); ctx.lineTo(3040, 1840); ctx.stroke();
+  const mapImg = getReadyImage(ASSET_PATHS.map);
+  if (mapImg) {
+    ctx.drawImage(mapImg, 0, 0, WORLD.w, WORLD.h);
+  } else {
+    ctx.strokeStyle = "#525c68"; ctx.lineWidth = 34; ctx.strokeRect(24, 24, WORLD.w - 48, WORLD.h - 48);
+    ctx.strokeStyle = "rgba(56,174,224,.30)"; ctx.lineWidth = 220;
+    ctx.beginPath(); ctx.moveTo(160, 160); ctx.lineTo(3040, 1840); ctx.stroke();
+    for (const path of Object.values(LANE_PATHS)) {
+      ctx.strokeStyle = "rgba(212,160,23,.48)"; ctx.lineWidth = 84; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.beginPath();
+      path.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.stroke();
+      ctx.strokeStyle = "#635237"; ctx.lineWidth = 66; ctx.stroke();
+    }
+    drawRockPocket(BOSS_ALCOVES.airavat, "rgba(34,48,40,.88)", "#4ade80");
+    drawRockPocket(BOSS_ALCOVES.kaaliya, "rgba(52,26,28,.88)", "#ef4444");
+  }
 
   const vis = state.jungleVision[p.side];
   if (vis.timer > 0) {
-    ctx.fillStyle = "rgba(163,230,53,.09)";
+    ctx.fillStyle = "rgba(163,230,53,.11)";
     ctx.fillRect(vis.zone === "left" ? 0 : WORLD.w / 2, 0, WORLD.w / 2, WORLD.h);
   }
 
-  for (const path of Object.values(LANE_PATHS)) {
-    ctx.strokeStyle = "rgba(212,160,23,.48)"; ctx.lineWidth = 84; ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.beginPath();
-    path.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-    ctx.stroke();
-    ctx.strokeStyle = "#635237"; ctx.lineWidth = 66; ctx.stroke();
-  }
-
-  drawRockPocket(BOSS_ALCOVES.airavat, "rgba(34,48,40,.88)", "#4ade80");
-  drawRockPocket(BOSS_ALCOVES.kaaliya, "rgba(52,26,28,.88)", "#ef4444");
-
   for (const b of state.bushes) {
-    ctx.fillStyle = "rgba(38,118,58,.78)"; ctx.strokeStyle = "rgba(154,230,130,.6)"; ctx.lineWidth = 2;
+    ctx.fillStyle = "rgba(38,118,58,.45)"; ctx.strokeStyle = "rgba(154,230,130,.55)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
@@ -1111,15 +1220,17 @@ function draw() {
   drawCastle(state.cores.kaurava);
 
   for (const j of state.beasts) {
-    ctx.strokeStyle = j.isBuff ? "rgba(253,224,71,.35)" : "rgba(255,255,255,.10)";
+    ctx.strokeStyle = j.isBuff ? "rgba(253,224,71,.35)" : "rgba(255,255,255,.12)";
     ctx.lineWidth = j.isBuff ? 2.2 : 1.5;
     ctx.beginPath(); ctx.arc(j.homeX, j.homeY, 64, 0, Math.PI * 2); ctx.stroke();
     if (!j.alive) continue;
-    ctx.fillStyle = j.color; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(j.x, j.y, j.isBuff ? 20 : 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const buffImg =
+      j.kind === "blue_buff" ? getReadyImage(ASSET_PATHS.sprites.blue_buff) :
+      j.kind === "red_buff" ? getReadyImage(ASSET_PATHS.sprites.red_buff) : null;
+    drawSpriteOrCircle(buffImg, j.x, j.y, j.isBuff ? 64 : 40, j.color, "#0f172a");
     ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
-    ctx.fillText(j.name, j.x, j.y - 33);
-    drawHpBar(j.x, j.y - 27, 44, j.hp / j.maxHp, j.color);
+    ctx.fillText(j.name, j.x, j.y - 40);
+    drawHpBar(j.x, j.y - 34, 44, j.hp / j.maxHp, j.color);
   }
 
   if (state.wisp.active) {
@@ -1149,10 +1260,9 @@ function draw() {
 
   for (const u of state.units) {
     const isP = u.side === "pandava";
-    ctx.fillStyle = isP ? "#3b82f6" : "#ef4444";
-    ctx.strokeStyle = isP ? "#bfdbfe" : "#fecaca"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(u.x, u.y, u.ranged ? 10 : 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    drawHpBar(u.x, u.y - 22, 28, u.hp / u.maxHp, isP ? "#93c5fd" : "#fca5a5");
+    const mImg = getReadyImage(isP ? ASSET_PATHS.sprites.pandava_minion : ASSET_PATHS.sprites.kaurava_minion);
+    drawSpriteOrCircle(mImg, u.x, u.y, u.ranged ? 34 : 40, isP ? "#3b82f6" : "#ef4444", isP ? "#bfdbfe" : "#fecaca");
+    drawHpBar(u.x, u.y - 26, 28, u.hp / u.maxHp, isP ? "#93c5fd" : "#fca5a5");
   }
 
   if (state.kaaliyaSiege && state.kaaliyaSiege.hp > 0) {
@@ -1167,12 +1277,10 @@ function draw() {
   for (const b of state.bots) {
     if (b.respawn > 0) continue;
     const isP = b.side === "pandava";
-    ctx.fillStyle = isP ? "#2563eb" : "#dc2626";
-    ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(b.x, b.y, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    drawCircularPortrait(b, 22, isP ? "#60a5fa" : "#f87171", 1);
     ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
-    ctx.fillText(b.name, b.x, b.y - 34);
-    drawHpBar(b.x, b.y - 28, 42, b.hp / b.maxHp, isP ? "#60a5fa" : "#f87171");
+    ctx.fillText(b.name, b.x, b.y - 36);
+    drawHpBar(b.x, b.y - 30, 44, b.hp / b.maxHp, isP ? "#60a5fa" : "#f87171");
   }
 
   for (const ef of state.effects) {
@@ -1186,25 +1294,20 @@ function draw() {
 
   if (p.respawn <= 0) {
     const inBush = state.bushes.some((b) => Math.hypot(p.x - b.x, p.y - b.y) < b.r);
-    ctx.save();
-    if (inBush) ctx.globalAlpha = 0.55;
     if (state.buffs[p.side]?.trueDmgTimer > 0) {
       ctx.strokeStyle = "#7ef9ff"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, 31, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.fillStyle = p.side === "pandava" ? "#3b82f6" : "#ef4444";
-    ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    drawCircularPortrait(p, 25, "#ffd166", inBush ? 0.55 : 1);
     ctx.beginPath();
-    ctx.moveTo(p.x + p.facingX * 28, p.y + p.facingY * 28);
-    ctx.lineTo(p.x + p.facingX * 15 - p.facingY * 8, p.y + p.facingY * 15 + p.facingX * 8);
-    ctx.lineTo(p.x + p.facingX * 15 + p.facingY * 8, p.y + p.facingY * 15 - p.facingX * 8);
+    ctx.moveTo(p.x + p.facingX * 33, p.y + p.facingY * 33);
+    ctx.lineTo(p.x + p.facingX * 21 - p.facingY * 8, p.y + p.facingY * 21 + p.facingX * 8);
+    ctx.lineTo(p.x + p.facingX * 21 + p.facingY * 8, p.y + p.facingY * 21 - p.facingX * 8);
     ctx.closePath(); ctx.fillStyle = "#fffbeb"; ctx.fill();
-    ctx.restore();
 
     ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
-    ctx.fillText(inBush ? `${p.name} (Stealth)` : p.name, p.x, p.y - 37);
-    drawHpBar(p.x, p.y - 31, 50, p.hp / p.maxHp, "#4ade80", state.buffs[p.side]?.shield || 0);
+    ctx.fillText(inBush ? `${p.name} (Stealth)` : p.name, p.x, p.y - 40);
+    drawHpBar(p.x, p.y - 34, 52, p.hp / p.maxHp, "#4ade80", state.buffs[p.side]?.shield || 0);
   }
 
   for (const pop of state.popups) {
@@ -1232,4 +1335,5 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+preloadAssets();
 showHeroPicker();
