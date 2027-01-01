@@ -20,6 +20,7 @@ const ASSET_PATHS = {
     karna: "./assets/portraits/karna.png",
     duryodhana: "./assets/portraits/duryodhana.png",
     dushashana: "./assets/portraits/duhshashana.png",
+    dussashan: "./assets/portraits/duhshashana.png",
     duhshashana: "./assets/portraits/duhshashana.png",
     shakuni: "./assets/portraits/shakuni.png",
     holika: "./assets/portraits/holika.png"
@@ -107,19 +108,7 @@ const MINOR_BEAST_POOL = [
   { kind: "sprite", name: "Aranya Drake", color: "#a3e635", hp: 620, dmg: 30, atkRate: 1.45, range: 195 }
 ];
 
-const MIRROR_CAMP_PAIRS = [
-  { id: "buff_blue", tpl: BUFF_TEMPLATES.blue, a: { x: 760, y: 820 }, zoneA: "left", zoneB: "right" },
-  { id: "buff_red", tpl: BUFF_TEMPLATES.red, a: { x: 1960, y: 1460 }, zoneA: "right", zoneB: "left" },
-  { id: "minor_pair", tpl: null, a: { x: 860, y: 1320 }, zoneA: "left", zoneB: "right" }
-];
-const EXTRA_RIGHT_ANCHOR = { x: 2460, y: 1160 };
-
-function mirrorPoint(pt) {
-  return { x: WORLD.w - pt.x, y: WORLD.h - pt.y };
-}
-
 function buildTowers() {
-  // Adjusted to hug the road pads on kurukshetra_iso.png rather than raw grid corners
   const specs = [
     { id: "p_top_3", side: "pandava", lane: "top", x: 320, y: 1240 },
     { id: "p_top_2", side: "pandava", lane: "top", x: 320, y: 900 },
@@ -153,17 +142,14 @@ function makeBeast(id, zone, tpl, anchor, isBuff) {
 }
 
 function rollJungleBeasts() {
-  const beasts = [];
-  for (const pair of MIRROR_CAMP_PAIRS) {
-    const tpl = pair.tpl || MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
-    const bPt = mirrorPoint(pair.a);
-    const isBuff = pair.tpl !== null;
-    beasts.push(makeBeast(`${pair.id}_a`, pair.zoneA, tpl, pair.a, isBuff));
-    beasts.push(makeBeast(`${pair.id}_b`, pair.zoneB, tpl, bPt, isBuff));
-  }
-  const extraTpl = MINOR_BEAST_POOL[Math.floor(Math.random() * MINOR_BEAST_POOL.length)];
-  beasts.push(makeBeast("right_extra", "right", extraTpl, EXTRA_RIGHT_ANCHOR, false));
-  return beasts;
+  return [
+    makeBeast("p_blue", "left", BUFF_TEMPLATES.blue, { x: 760, y: 820 }, true),
+    makeBeast("p_red", "left", BUFF_TEMPLATES.red, { x: 1160, y: 1540 }, true),
+    makeBeast("k_blue", "right", BUFF_TEMPLATES.blue, { x: 2440, y: 1180 }, true),
+    makeBeast("k_red", "right", BUFF_TEMPLATES.red, { x: 2040, y: 460 }, true),
+    makeBeast("p_minor", "left", MINOR_BEAST_POOL[0], { x: 860, y: 1320 }, false),
+    makeBeast("k_minor", "right", MINOR_BEAST_POOL[1], { x: 2340, y: 680 }, false)
+  ];
 }
 
 const state = {
@@ -203,7 +189,6 @@ const state = {
     pandava: { side: "pandava", x: 360, y: 1640, hp: 6000, maxHp: 6000, cd: 0 },
     kaurava: { side: "kaurava", x: 2840, y: 360, hp: 6000, maxHp: 6000, cd: 0 }
   },
-  // Placed on off-road foliage clusters rather than directly on Mid lane
   bushes: [
     { x: 1120, y: 1090, r: 54 }, { x: 2080, y: 910, r: 54 },
     { x: 1540, y: 470, r: 52 }, { x: 1660, y: 1530, r: 52 },
@@ -261,6 +246,15 @@ resize();
 
 function getZoom(vw, vh) {
   return Math.max(0.48, Math.min(0.76, Math.min(vw / 1650, vh / 980)));
+}
+
+function getCamera(p) {
+  const zoom = getZoom(state.vw, state.vh);
+  const viewW = state.vw / zoom;
+  const viewH = state.vh / zoom;
+  const camX = Math.max(0, Math.min(WORLD.w - viewW, p.x + p.facingX * 90 - viewW / 2));
+  const camY = Math.max(0, Math.min(WORLD.h - viewH, p.y + p.facingY * 65 - viewH / 2));
+  return { zoom, camX, camY };
 }
 
 function roleStats(role) {
@@ -325,7 +319,7 @@ function createUI() {
       border-radius:8px;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.55);"></canvas>
     <div id="banner" style="position:fixed;top:40px;left:50%;transform:translateX(-50%);
       background:rgba(24,18,8,.92);border:1px solid #d4a017;padding:4px 12px;border-radius:8px;
-      font-size:11px;display:none;text-align:center;max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+      font-size:11px;display:none;text-align:center;max-width:56vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
     <div id="lanePicker" style="position:fixed;inset:0;background:rgba(0,0,0,.76);
       display:none;align-items:center;justify-content:center;pointer-events:auto;">
       <div style="background:#121622;border:1.5px solid #d4a017;padding:18px;border-radius:12px;text-align:center;">
@@ -366,6 +360,7 @@ function createUI() {
   dbgBtn.addEventListener("click", () => {
     state.debug = !state.debug;
     syncDbgButtonStyles();
+    setBanner(state.debug ? "DBG ON — tap map to read (x, y)" : "DBG OFF", 2.5);
   });
   syncDbgButtonStyles();
 
@@ -409,6 +404,14 @@ function createUI() {
   joy.addEventListener("touchend", endJoy);
   joy.addEventListener("touchcancel", endJoy);
 }
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (!state.debug || !state.started || !state.player) return;
+  const { zoom, camX, camY } = getCamera(state.player);
+  const wx = Math.round(camX + e.clientX / zoom);
+  const wy = Math.round(camY + e.clientY / zoom);
+  setBanner(`TAP -> x: ${wx}, y: ${wy}`, 5);
+});
 
 function showHeroPicker() {
   const picker = document.createElement("div");
@@ -537,7 +540,7 @@ function startMatch() {
 
   state.bots = bots;
   queueWave();
-  setBanner("5-role split active · Bush stealth & tower rings enabled.", 3.5);
+  setBanner("5-role split active · Side-locked jungle route & DBG tap coords ready.", 3.5);
   state.started = true;
 }
 
@@ -772,17 +775,18 @@ function updateBotRole(b, dt) {
   const path = LANE_PATHS[b.lane] || LANE_PATHS.mid;
 
   if (b.roleSlot === "jungle") {
-    const threat = nearestEnemyHero(b, 280);
-    if (threat) {
+    const threat = nearestEnemyHero(b, 220);
+    if (threat && Math.hypot(threat.x - b.x, threat.y - b.y) < 190) {
       const dx = threat.x - b.x, dy = threat.y - b.y, d = Math.hypot(dx, dy) || 1;
       b.facingX = dx / d; b.facingY = dy / d;
-      if (d > b.range * 0.85) { b.x += (dx / d) * b.spd * 0.76 * dt; b.y += (dy / d) * b.spd * 0.76 * dt; }
+      if (d > b.range * 0.85) { b.x += (dx / d) * b.spd * 0.72 * dt; b.y += (dy / d) * b.spd * 0.72 * dt; }
       else if (b.atkCd === 0) { applyDamage(threat, b.atk * 0.42, b.side, false, b); b.atkCd = 1.15; }
       return;
     }
 
-    const homeZone = b.side === "pandava" ? "left" : "right";
-    const camp = state.beasts.find((j) => j.zone === homeZone && j.alive);
+    const prefix = b.side === "pandava" ? "p_" : "k_";
+    const order = [`${prefix}blue`, `${prefix}red`, `${prefix}minor`];
+    const camp = order.map((id) => state.beasts.find((j) => j.id === id && j.alive)).find(Boolean);
     if (camp) {
       const dx = camp.homeX - b.x, dy = camp.homeY - b.y, d = Math.hypot(dx, dy) || 1;
       b.facingX = dx / d; b.facingY = dy / d;
@@ -1204,6 +1208,11 @@ function drawDebugOverlay() {
   ctx.stroke();
   ctx.setLineDash([]);
 
+  for (const b of state.bushes) {
+    ctx.strokeStyle = "rgba(154,230,130,.65)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
+  }
   for (const j of state.beasts) {
     const src = j.kind === "blue_buff" ? ASSET_PATHS.sprites.blue_buff : j.kind === "red_buff" ? ASSET_PATHS.sprites.red_buff : null;
     const loaded = src ? Boolean(getReadyImage(src)) : true;
@@ -1226,10 +1235,7 @@ function draw() {
   if (!state.started) return;
 
   const p = state.player;
-  const zoom = getZoom(vw, vh);
-  const viewW = vw / zoom, viewH = vh / zoom;
-  const camX = Math.max(0, Math.min(WORLD.w - viewW, p.x + p.facingX * 90 - viewW / 2));
-  const camY = Math.max(0, Math.min(WORLD.h - viewH, p.y + p.facingY * 65 - viewH / 2));
+  const { zoom, camX, camY } = getCamera(p);
 
   ctx.save();
   ctx.scale(zoom, zoom);
@@ -1257,11 +1263,6 @@ function draw() {
   if (vis.timer > 0) {
     ctx.fillStyle = "rgba(163,230,53,.11)";
     ctx.fillRect(vis.zone === "left" ? 0 : WORLD.w / 2, 0, WORLD.w / 2, WORLD.h);
-  }
-
-  for (const b of state.bushes) {
-    ctx.fillStyle = "rgba(38,118,58,.24)"; ctx.strokeStyle = "rgba(154,230,130,.5)"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
   for (const t of state.towers) if (t.hp > 0) drawTower(t);
