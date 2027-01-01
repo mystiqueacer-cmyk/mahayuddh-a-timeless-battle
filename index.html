@@ -15,16 +15,73 @@
       background: #090c14;
       touch-action: none;
       user-select: none;
+      font-family: system-ui, -apple-system, sans-serif;
     }
     #gameCanvas {
       display: block;
       width: 100vw;
       height: 100vh;
     }
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 25%, #23304d 0%, #0b0f1a 72%);
+      color: #f5ecd7;
+      text-align: center;
+    }
+    #splashTitle {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: #ffd166;
+    }
+    #splashBarWrap {
+      width: min(320px, 78vw);
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      border: 1px solid rgba(212, 160, 23, 0.55);
+    }
+    #splashBar {
+      width: 15%;
+      height: 100%;
+      background: linear-gradient(90deg, #d4a017, #ffe58f);
+      transition: width 0.2s ease;
+    }
+    #enterGameBtn {
+      padding: 13px 28px;
+      border-radius: 10px;
+      border: 0;
+      background: #d4a017;
+      color: #0b0d14;
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+    }
+    #splashHint {
+      font-size: 12px;
+      color: #c8be9d;
+      max-width: 360px;
+    }
   </style>
 </head>
 <body>
+  <div id="splashScreen">
+    <div id="splashTitle">MAHAYUDDH</div>
+    <div id="splashBarWrap"><div id="splashBar"></div></div>
+    <div id="splashStatus">Loading Kurukshetra assets...</div>
+    <button id="enterGameBtn" type="button">ENTER GAME (FULLSCREEN + LANDSCAPE)</button>
+    <div id="splashHint">If your browser blocks auto-rotation, rotate your phone sideways after entering.</div>
+  </div>
   <canvas id="gameCanvas"></canvas>
-  <script type="module" src="./js/game.js?v=13"></script>
+  <script type="module" src="./js/game.js?v=14"></script>
 </body>
 </html>
