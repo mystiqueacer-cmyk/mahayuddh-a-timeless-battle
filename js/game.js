@@ -134,9 +134,9 @@ const MINOR_BEAST_POOL = [
 function buildTowers() {
   const specs = [
     // Pandava (Blue) — Top
-    { id: "p_top_3", side: "pandava", lane: "top", x: 320, y: 1240 },
-    { id: "p_top_2", side: "pandava", lane: "top", x: 296, y: 861 },
-    { id: "p_top_1", side: "pandava", lane: "top", x: 316, y: 507 },
+    { id: "p_top_3", side: "pandava", lane: "top", x: 251, y: 1408 },
+    { id: "p_top_2", side: "pandava", lane: "top", x: 225, y: 1063 },
+    { id: "p_top_1", side: "pandava", lane: "top", x: 257, y: 785 },
     // Pandava (Blue) — Mid
     { id: "p_mid_3", side: "pandava", lane: "mid", x: 655, y: 1543 },
     { id: "p_mid_2", side: "pandava", lane: "mid", x: 1030, y: 1294 },
@@ -148,12 +148,12 @@ function buildTowers() {
 
     // Kaurava (Red) — Top
     { id: "k_top_3", side: "kaurava", lane: "top", x: 2368, y: 266 },
-    { id: "k_top_2", side: "kaurava", lane: "top", x: 1818, y: 239 },
-    { id: "k_top_1", side: "kaurava", lane: "top", x: 1206, y: 246 },
+    { id: "k_top_2", side: "kaurava", lane: "top", x: 1730, y: 208 },
+    { id: "k_top_1", side: "kaurava", lane: "top", x: 1003, y: 222 },
     // Kaurava (Red) — Mid
     { id: "k_mid_3", side: "kaurava", lane: "mid", x: 2566, y: 558 },
-    { id: "k_mid_2", side: "kaurava", lane: "mid", x: 2170, y: 706 },
-    { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1918, y: 928 },
+    { id: "k_mid_2", side: "kaurava", lane: "mid", x: 2208, y: 754 },
+    { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1790, y: 956 },
     // Kaurava (Red) — Bot
     { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2944, y: 717 },
     { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2957, y: 1065 },
