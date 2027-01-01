@@ -101,12 +101,24 @@ const LANE_PATHS = {
   ],
   top: [
     { x: 360, y: 1640 },
+    { x: 251, y: 1408 },
+    { x: 225, y: 1063 },
+    { x: 257, y: 785 },
     { x: 360, y: 360 },
+    { x: 1003, y: 222 },
+    { x: 1730, y: 208 },
+    { x: 2368, y: 266 },
     { x: 2840, y: 360 }
   ],
   bot: [
     { x: 360, y: 1640 },
-    { x: 2840, y: 1640 },
+    { x: 820, y: 1847 },
+    { x: 1599, y: 1847 },
+    { x: 1966, y: 1860 },
+    { x: 2419, y: 1773 },
+    { x: 2856, y: 1464 },
+    { x: 2957, y: 1065 },
+    { x: 2944, y: 717 },
     { x: 2840, y: 360 }
   ]
 };
@@ -172,12 +184,12 @@ function makeBeast(id, zone, tpl, anchor, isBuff) {
 
 function rollJungleBeasts() {
   return [
-    makeBeast("p_blue", "left", BUFF_TEMPLATES.blue, { x: 762, y: 806 }, true),
-    makeBeast("p_red", "left", BUFF_TEMPLATES.red, { x: 1143, y: 1501 }, true),
-    makeBeast("k_blue", "right", BUFF_TEMPLATES.blue, { x: 2438, y: 1194 }, true),
-    makeBeast("k_red", "right", BUFF_TEMPLATES.red, { x: 2057, y: 499 }, true),
-    makeBeast("p_minor", "left", MINOR_BEAST_POOL[0], { x: 860, y: 1320 }, false),
-    makeBeast("k_minor", "right", MINOR_BEAST_POOL[1], { x: 2340, y: 680 }, false)
+    makeBeast("p_blue", "left", BUFF_TEMPLATES.blue, { x: 774, y: 965 }, true),
+    makeBeast("p_red", "left", BUFF_TEMPLATES.red, { x: 1081, y: 1620 }, true),
+    makeBeast("k_blue", "right", BUFF_TEMPLATES.blue, { x: 2426, y: 1035 }, true),
+    makeBeast("k_red", "right", BUFF_TEMPLATES.red, { x: 2119, y: 380 }, true),
+    makeBeast("p_minor", "left", MINOR_BEAST_POOL[0], { x: 543, y: 1143 }, false),
+    makeBeast("k_minor", "right", MINOR_BEAST_POOL[1], { x: 2674, y: 949 }, false)
   ];
 }
 
@@ -611,7 +623,7 @@ function startMatch() {
 
   state.bots = bots;
   queueWave();
-  setBanner("5-role split active · Updated tower coordinates applied.", 3.5);
+  setBanner("5-role split active · Jungle camps & bot lane paths updated.", 3.5);
   state.started = true;
 }
 
@@ -701,7 +713,7 @@ function stepAlongPath(ent, path, reverse = false) {
   const dx = pt.x - ent.x;
   const dy = pt.y - ent.y;
   const d = Math.hypot(dx, dy);
-  if (d < 42) {
+  if (d < 48) {
     const next = ent.wp + (reverse ? -1 : 1);
     if (next >= 0 && next < path.length) ent.wp = next;
     return false;
@@ -881,14 +893,14 @@ function updateBotRole(b, dt) {
   }
 
   if (b.roleSlot === "roam") {
-    const midPt = path[1];
+    const midPt = LANE_PATHS.mid[1];
     const dx = midPt.x - b.x, dy = midPt.y - b.y, d = Math.hypot(dx, dy) || 1;
     if (d > 140) { b.facingX = dx / d; b.facingY = dy / d; b.x += (dx / d) * b.spd * 0.72 * dt; b.y += (dy / d) * b.spd * 0.72 * dt; return; }
   }
 
   const wpPt = path[Math.max(0, Math.min(path.length - 1, b.wp))];
   const dx = wpPt.x - b.x, dy = wpPt.y - b.y, d = Math.hypot(dx, dy) || 1;
-  if (d < 48) {
+  if (d < 56) {
     const next = b.wp + (reverse ? -1 : 1);
     if (next >= 0 && next < path.length) b.wp = next;
   } else {
