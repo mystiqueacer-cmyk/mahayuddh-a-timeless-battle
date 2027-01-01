@@ -133,24 +133,30 @@ const MINOR_BEAST_POOL = [
 
 function buildTowers() {
   const specs = [
+    // Pandava (Blue) — Top
     { id: "p_top_3", side: "pandava", lane: "top", x: 320, y: 1240 },
-    { id: "p_top_2", side: "pandava", lane: "top", x: 320, y: 880 },
+    { id: "p_top_2", side: "pandava", lane: "top", x: 296, y: 861 },
     { id: "p_top_1", side: "pandava", lane: "top", x: 316, y: 507 },
-    { id: "p_mid_3", side: "pandava", lane: "mid", x: 730, y: 1448 },
+    // Pandava (Blue) — Mid
+    { id: "p_mid_3", side: "pandava", lane: "mid", x: 655, y: 1543 },
     { id: "p_mid_2", side: "pandava", lane: "mid", x: 1030, y: 1294 },
-    { id: "p_mid_1", side: "pandava", lane: "mid", x: 1320, y: 1144 },
+    { id: "p_mid_1", side: "pandava", lane: "mid", x: 1405, y: 1158 },
+    // Pandava (Blue) — Bot
     { id: "p_bot_3", side: "pandava", lane: "bot", x: 820, y: 1847 },
     { id: "p_bot_2", side: "pandava", lane: "bot", x: 1599, y: 1847 },
-    { id: "p_bot_1", side: "pandava", lane: "bot", x: 1944, y: 1725 },
+    { id: "p_bot_1", side: "pandava", lane: "bot", x: 2419, y: 1773 },
 
-    { id: "k_top_3", side: "kaurava", lane: "top", x: 2380, y: 265 },
-    { id: "k_top_2", side: "kaurava", lane: "top", x: 1809, y: 263 },
-    { id: "k_top_1", side: "kaurava", lane: "top", x: 1214, y: 270 },
-    { id: "k_mid_3", side: "kaurava", lane: "mid", x: 2470, y: 552 },
+    // Kaurava (Red) — Top
+    { id: "k_top_3", side: "kaurava", lane: "top", x: 2368, y: 266 },
+    { id: "k_top_2", side: "kaurava", lane: "top", x: 1818, y: 239 },
+    { id: "k_top_1", side: "kaurava", lane: "top", x: 1206, y: 246 },
+    // Kaurava (Red) — Mid
+    { id: "k_mid_3", side: "kaurava", lane: "mid", x: 2566, y: 558 },
     { id: "k_mid_2", side: "kaurava", lane: "mid", x: 2170, y: 706 },
-    { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1880, y: 856 },
-    { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2880, y: 760 },
-    { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2880, y: 1100 },
+    { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1918, y: 928 },
+    // Kaurava (Red) — Bot
+    { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2944, y: 717 },
+    { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2957, y: 1065 },
     { id: "k_bot_1", side: "kaurava", lane: "bot", x: 2856, y: 1464 }
   ];
   return specs.map((t) => ({ ...t, hp: 1600, maxHp: 1600, range: 260, dmg: 75, cd: 0 }));
@@ -605,7 +611,7 @@ function startMatch() {
 
   state.bots = bots;
   queueWave();
-  setBanner("5-role split active · Tapped tower & buff anchors applied.", 3.5);
+  setBanner("5-role split active · Updated tower coordinates applied.", 3.5);
   state.started = true;
 }
 
