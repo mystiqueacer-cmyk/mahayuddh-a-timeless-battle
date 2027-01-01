@@ -16,6 +16,7 @@ const ASSET_PATHS = {
     bhishma: "./assets/portraits/bhishma.png",
     abhimanyu: "./assets/portraits/abhimanyu.png",
     puravi: "./assets/portraits/puravi.png",
+    pauravi: "./assets/portraits/puravi.png",
     karna: "./assets/portraits/karna.png",
     duryodhana: "./assets/portraits/duryodhana.png",
     dushashana: "./assets/portraits/duhshashana.png",
@@ -61,6 +62,7 @@ function preloadAssets() {
 }
 
 function portraitForHero(hero) {
+  if (hero?.portrait) return hero.portrait;
   const key = String(hero?.id || hero?.name || "").toLowerCase();
   if (ASSET_PATHS.portraits[key]) return ASSET_PATHS.portraits[key];
   const first = key.split(/\s+/)[0];
@@ -117,26 +119,27 @@ function mirrorPoint(pt) {
 }
 
 function buildTowers() {
+  // Adjusted to hug the road pads on kurukshetra_iso.png rather than raw grid corners
   const specs = [
-    { id: "p_top_3", side: "pandava", lane: "top", x: 360, y: 1300 },
-    { id: "p_top_2", side: "pandava", lane: "top", x: 360, y: 920 },
-    { id: "p_top_1", side: "pandava", lane: "top", x: 360, y: 540 },
+    { id: "p_top_3", side: "pandava", lane: "top", x: 320, y: 1240 },
+    { id: "p_top_2", side: "pandava", lane: "top", x: 320, y: 900 },
+    { id: "p_top_1", side: "pandava", lane: "top", x: 340, y: 520 },
     { id: "p_mid_3", side: "pandava", lane: "mid", x: 730, y: 1448 },
     { id: "p_mid_2", side: "pandava", lane: "mid", x: 1030, y: 1294 },
     { id: "p_mid_1", side: "pandava", lane: "mid", x: 1320, y: 1144 },
-    { id: "p_bot_3", side: "pandava", lane: "bot", x: 800, y: 1640 },
-    { id: "p_bot_2", side: "pandava", lane: "bot", x: 1360, y: 1640 },
-    { id: "p_bot_1", side: "pandava", lane: "bot", x: 1940, y: 1640 },
+    { id: "p_bot_3", side: "pandava", lane: "bot", x: 820, y: 1735 },
+    { id: "p_bot_2", side: "pandava", lane: "bot", x: 1380, y: 1735 },
+    { id: "p_bot_1", side: "pandava", lane: "bot", x: 1960, y: 1735 },
 
-    { id: "k_top_3", side: "kaurava", lane: "top", x: 2400, y: 360 },
-    { id: "k_top_2", side: "kaurava", lane: "top", x: 1840, y: 360 },
-    { id: "k_top_1", side: "kaurava", lane: "top", x: 1260, y: 360 },
+    { id: "k_top_3", side: "kaurava", lane: "top", x: 2380, y: 265 },
+    { id: "k_top_2", side: "kaurava", lane: "top", x: 1820, y: 265 },
+    { id: "k_top_1", side: "kaurava", lane: "top", x: 1240, y: 265 },
     { id: "k_mid_3", side: "kaurava", lane: "mid", x: 2470, y: 552 },
     { id: "k_mid_2", side: "kaurava", lane: "mid", x: 2170, y: 706 },
     { id: "k_mid_1", side: "kaurava", lane: "mid", x: 1880, y: 856 },
-    { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2840, y: 700 },
-    { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2840, y: 1080 },
-    { id: "k_bot_1", side: "kaurava", lane: "bot", x: 2840, y: 1460 }
+    { id: "k_bot_3", side: "kaurava", lane: "bot", x: 2880, y: 760 },
+    { id: "k_bot_2", side: "kaurava", lane: "bot", x: 2880, y: 1100 },
+    { id: "k_bot_1", side: "kaurava", lane: "bot", x: 2860, y: 1480 }
   ];
   return specs.map((t) => ({ ...t, hp: 1600, maxHp: 1600, range: 260, dmg: 75, cd: 0 }));
 }
@@ -200,11 +203,12 @@ const state = {
     pandava: { side: "pandava", x: 360, y: 1640, hp: 6000, maxHp: 6000, cd: 0 },
     kaurava: { side: "kaurava", x: 2840, y: 360, hp: 6000, maxHp: 6000, cd: 0 }
   },
+  // Placed on off-road foliage clusters rather than directly on Mid lane
   bushes: [
-    { x: 1180, y: 1260, r: 58 }, { x: 2020, y: 740, r: 58 },
-    { x: 1520, y: 500, r: 54 }, { x: 1680, y: 1500, r: 54 },
-    { x: 135, y: 1000, r: 54 }, { x: 1600, y: 135, r: 54 },
-    { x: 3065, y: 1000, r: 54 }, { x: 1600, y: 1865, r: 54 }
+    { x: 1120, y: 1090, r: 54 }, { x: 2080, y: 910, r: 54 },
+    { x: 1540, y: 470, r: 52 }, { x: 1660, y: 1530, r: 52 },
+    { x: 155, y: 980, r: 52 }, { x: 1600, y: 150, r: 52 },
+    { x: 3045, y: 1020, r: 52 }, { x: 1600, y: 1850, r: 52 }
   ],
   waveTimer: 1.5,
   lastDt: 0.016,
@@ -226,6 +230,19 @@ function setBanner(text, sec = 4) {
 
 function addPopup(x, y, text, color = "#fff3c4") {
   state.popups.push({ x, y, text, color, life: 0.75 });
+}
+
+function isInBush(ent) {
+  if (!ent) return false;
+  if ((ent.revealTimer || 0) > 0) return false;
+  return state.bushes.some((b) => Math.hypot(ent.x - b.x, ent.y - b.y) < b.r);
+}
+
+function canSeeEntity(viewerSide, target) {
+  if (!target || target.side === viewerSide) return true;
+  if (!isInBush(target)) return true;
+  const allies = [state.player, ...state.bots].filter((a) => a && a.side === viewerSide && a.respawn <= 0 && a.hp > 0);
+  return allies.some((a) => Math.hypot(a.x - target.x, a.y - target.y) < 120);
 }
 
 function resize() {
@@ -269,6 +286,18 @@ function buildTeamRoles(playerRole) {
   return roles;
 }
 
+function syncDbgButtonStyles() {
+  const color = state.debug ? "#4ade80" : "#d8cfa8";
+  const border = state.debug ? "#4ade80" : "rgba(212,160,23,.65)";
+  for (const id of ["btnDbg", "pickerDbg"]) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.style.borderColor = border;
+    el.style.color = color;
+    el.textContent = state.debug ? "DBG: ON" : "DBG";
+  }
+}
+
 function createUI() {
   const old = document.getElementById("mobaUI");
   if (old) old.remove();
@@ -281,8 +310,8 @@ function createUI() {
   `;
   wrap.innerHTML = `
     <button id="btnDbg" style="position:fixed;top:8px;left:12px;z-index:20;pointer-events:auto;
-      padding:5px 10px;border-radius:999px;border:1px solid rgba(212,160,23,.65);
-      background:rgba(12,15,24,.88);color:#d8cfa8;font-size:11px;font-weight:700;">DBG</button>
+      padding:6px 12px;border-radius:999px;border:1px solid rgba(212,160,23,.65);
+      background:rgba(12,15,24,.92);color:#d8cfa8;font-size:11px;font-weight:700;">DBG</button>
     <div id="topBar" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);
       background:rgba(12,15,24,.9);border:1px solid rgba(212,160,23,.72);padding:5px 14px;
       border-radius:999px;font-size:12px;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45);">
@@ -336,9 +365,9 @@ function createUI() {
   const dbgBtn = document.getElementById("btnDbg");
   dbgBtn.addEventListener("click", () => {
     state.debug = !state.debug;
-    dbgBtn.style.borderColor = state.debug ? "#4ade80" : "rgba(212,160,23,.65)";
-    dbgBtn.style.color = state.debug ? "#4ade80" : "#d8cfa8";
+    syncDbgButtonStyles();
   });
+  syncDbgButtonStyles();
 
   state.miniCanvas.addEventListener("click", () => {
     const aStatus = state.airavat.alive ? "UP" : `${Math.ceil(state.airavat.respawnTimer)}s`;
@@ -404,6 +433,8 @@ function showHeroPicker() {
     `;
   }).join("");
   picker.innerHTML = `
+    <button id="pickerDbg" style="position:fixed;top:12px;right:14px;padding:6px 12px;border-radius:999px;
+      border:1px solid rgba(212,160,23,.65);background:#121622;color:#d8cfa8;font-size:11px;font-weight:700;">DBG</button>
     <div style="font-size:17px;font-weight:700;">5v5 Timeline Draft — Any Hero, Any Side</div>
     <div style="display:flex;gap:8px;align-items:center;">
       <button id="sideBlue" style="padding:6px 14px;border-radius:999px;border:1.5px solid #60a5fa;background:#1d4ed8;color:#fff;font-weight:700;">BLUE SIDE</button>
@@ -414,6 +445,13 @@ function showHeroPicker() {
       background:#d4a017;color:#0b0d14;font-weight:800;font-size:15px;">ENTER KURUKSHETRA</button>
   `;
   document.body.appendChild(picker);
+
+  const pickerDbg = document.getElementById("pickerDbg");
+  pickerDbg.addEventListener("click", () => {
+    state.debug = !state.debug;
+    syncDbgButtonStyles();
+  });
+  syncDbgButtonStyles();
 
   const blueBtn = document.getElementById("sideBlue");
   const redBtn = document.getElementById("sideRed");
@@ -448,7 +486,7 @@ function makeHeroEntity(hero, side, x, y, roleSlot) {
     ...hero, side, lane, roleSlot, x, y, wp: 1,
     hp: st.hp, maxHp: st.hp, spd: st.spd, atk: st.atk, range: st.range,
     facingX: side === "pandava" ? 0.8 : -0.8, facingY: side === "pandava" ? -0.6 : 0.6,
-    respawn: 0, atkCd: 0, departDelay: 0.6, ichchaReady: hero.id === "bhishma"
+    respawn: 0, atkCd: 0, departDelay: 0.6, revealTimer: 0, ichchaReady: hero.id === "bhishma"
   };
 }
 
@@ -499,7 +537,7 @@ function startMatch() {
 
   state.bots = bots;
   queueWave();
-  setBanner("5-role split active · Portraits & sprites loaded.", 3.5);
+  setBanner("5-role split active · Bush stealth & tower rings enabled.", 3.5);
   state.started = true;
 }
 
@@ -610,6 +648,7 @@ function callMinionAggro(side, x, y, attackerTarget) {
 
 function applyDamage(target, amount, attackerSide, isTrue = false, attackerEntity = null) {
   if (!target || target.hp <= 0) return;
+  if (attackerEntity && "revealTimer" in attackerEntity) attackerEntity.revealTimer = 2.5;
   let dmg = amount;
   if (attackerSide && state.buffs[attackerSide]?.jungleBuff === "RED" && !isTrue) {
     dmg += 14;
@@ -644,12 +683,12 @@ function applyDamage(target, amount, attackerSide, isTrue = false, attackerEntit
 function nearestEnemyHero(actor, maxDist = 280) {
   let best = null, bestD = maxDist;
   const p = state.player;
-  if (p && p.side !== actor.side && p.respawn <= 0 && p.hp > 0) {
+  if (p && p.side !== actor.side && p.respawn <= 0 && p.hp > 0 && canSeeEntity(actor.side, p)) {
     const d = Math.hypot(p.x - actor.x, p.y - actor.y);
     if (d < bestD) { bestD = d; best = p; }
   }
   for (const b of state.bots) {
-    if (b.side !== actor.side && b.respawn <= 0 && b.hp > 0) {
+    if (b.side !== actor.side && b.respawn <= 0 && b.hp > 0 && canSeeEntity(actor.side, b)) {
       const d = Math.hypot(b.x - actor.x, b.y - actor.y);
       if (d < bestD) { bestD = d; best = b; }
     }
@@ -663,7 +702,7 @@ function nearestEnemy(actor, maxDist = 450, includeJungle = false) {
     const d = Math.hypot(u.x - actor.x, u.y - actor.y);
     if (d < bestD) { bestD = d; best = u; }
   }
-  for (const b of state.bots) if (b.side !== actor.side && b.respawn <= 0 && b.hp > 0) {
+  for (const b of state.bots) if (b.side !== actor.side && b.respawn <= 0 && b.hp > 0 && canSeeEntity(actor.side, b)) {
     const d = Math.hypot(b.x - actor.x, b.y - actor.y);
     if (d < bestD) { bestD = d; best = b; }
   }
@@ -683,6 +722,7 @@ function nearestEnemy(actor, maxDist = 450, includeJungle = false) {
 function useAttack() {
   const p = state.player;
   if (!p || p.respawn > 0 || state.cds.atk > 0) return;
+  p.revealTimer = 2.5;
   const cdr = state.buffs[p.side]?.jungleBuff === "BLUE" ? 0.78 : 1;
   state.cds.atk = state.maxCds.atk * cdr;
   const target = nearestEnemy(p, p.range + 75, true);
@@ -714,6 +754,7 @@ function useSkill(key, cd) {
     state.effects.push({ x: p.x, y: p.y, r: 10, maxR: 70, color: "#7ef9ff", life: 0.3 });
     return;
   }
+  p.revealTimer = 2.5;
   if (key === "s1") {
     for (const spread of [-0.18, 0, 0.18]) {
       const ang = Math.atan2(p.facingY, p.facingX) + spread;
@@ -731,7 +772,6 @@ function updateBotRole(b, dt) {
   const path = LANE_PATHS[b.lane] || LANE_PATHS.mid;
 
   if (b.roleSlot === "jungle") {
-    // Contest nearby enemy heroes (including player) before retreating to camp farming
     const threat = nearestEnemyHero(b, 280);
     if (threat) {
       const dx = threat.x - b.x, dy = threat.y - b.y, d = Math.hypot(dx, dy) || 1;
@@ -823,6 +863,7 @@ function update(dt) {
   if (!state.kaaliya.alive && (state.kaaliya.respawnTimer -= dt) <= 0) { state.kaaliya.alive = true; state.kaaliya.hp = state.kaaliya.maxHp; }
 
   const p = state.player;
+  if (p.revealTimer > 0) p.revealTimer = Math.max(0, p.revealTimer - dt);
   if (p.respawn > 0) {
     if ((p.respawn -= dt) <= 0) {
       const c = state.cores[p.side];
@@ -868,6 +909,7 @@ function update(dt) {
   }
 
   for (const b of state.bots) {
+    if (b.revealTimer > 0) b.revealTimer = Math.max(0, b.revealTimer - dt);
     if (b.respawn > 0) {
       if ((b.respawn -= dt) <= 0) {
         const c = state.cores[b.side];
@@ -890,8 +932,8 @@ function update(dt) {
     t.cd = Math.max(0, t.cd - dt);
     if (t.cd > 0) continue;
     const foeMinion = state.units.find((u) => u.side !== t.side && u.hp > 0 && Math.hypot(u.x - t.x, u.y - t.y) < t.range);
-    const foeBot = state.bots.find((b) => b.side !== t.side && b.respawn <= 0 && b.hp > 0 && Math.hypot(b.x - t.x, b.y - t.y) < t.range);
-    const foePlayer = p.side !== t.side && p.respawn <= 0 && Math.hypot(p.x - t.x, p.y - t.y) < t.range ? p : null;
+    const foeBot = state.bots.find((b) => b.side !== t.side && b.respawn <= 0 && b.hp > 0 && canSeeEntity(t.side, b) && Math.hypot(b.x - t.x, b.y - t.y) < t.range);
+    const foePlayer = p.side !== t.side && p.respawn <= 0 && canSeeEntity(t.side, p) && Math.hypot(p.x - t.x, p.y - t.y) < t.range ? p : null;
     const target = foeMinion || foeBot || foePlayer;
     if (target) {
       applyDamage(target, t.dmg, t.side, false, t);
@@ -944,8 +986,8 @@ function update(dt) {
     let target = u.aggroTarget && u.aggroTarget.hp > 0 && u.leashTimer > 0 ? u.aggroTarget : null;
     if (!target) {
       target = state.units.find((o) => o.side !== u.side && o.hp > 0 && Math.hypot(o.x - u.x, o.y - u.y) < 210)
-        || state.bots.find((b) => b.side !== u.side && b.respawn <= 0 && b.hp > 0 && Math.hypot(b.x - u.x, b.y - u.y) < 190)
-        || (p.side !== u.side && p.respawn <= 0 && Math.hypot(p.x - u.x, p.y - u.y) < 170 ? p : null)
+        || state.bots.find((b) => b.side !== u.side && b.respawn <= 0 && b.hp > 0 && canSeeEntity(u.side, b) && Math.hypot(b.x - u.x, b.y - u.y) < 190)
+        || (p.side !== u.side && p.respawn <= 0 && canSeeEntity(u.side, p) && Math.hypot(p.x - u.x, p.y - u.y) < 170 ? p : null)
         || state.towers.find((t) => t.side !== u.side && t.hp > 0 && Math.hypot(t.x - u.x, t.y - u.y) < 130);
     }
     if (target) {
@@ -1109,6 +1151,7 @@ function drawMiniMap() {
   for (const j of state.beasts) if (j.alive) dot(j.x, j.y, j.isBuff ? 3.4 : 2.3, j.color);
   if (state.wisp.active) dot(state.wisp.x, state.wisp.y, 4.5, "#67e8f9");
   for (const t of state.towers) if (t.hp > 0) dot(t.x, t.y, 2.2, t.side === "pandava" ? "#93c5fd" : "#fca5a5");
+  for (const b of state.bots) if (b.respawn <= 0 && canSeeEntity(state.player.side, b)) dot(b.x, b.y, 2.8, b.side === "pandava" ? "#60a5fa" : "#f87171");
   dot(state.cores.pandava.x, state.cores.pandava.y, 5, "#3b82f6");
   dot(state.cores.kaurava.x, state.cores.kaurava.y, 5, "#ef4444");
   dot(BOSS_ALCOVES.airavat.x, BOSS_ALCOVES.airavat.y, 4.2, "#4ade80");
@@ -1128,10 +1171,13 @@ function drawRockPocket(alc, fillColor, rimColor) {
 function drawTower(t) {
   const isP = t.side === "pandava";
   const img = getReadyImage(isP ? ASSET_PATHS.sprites.pandava_tower : ASSET_PATHS.sprites.kaurava_tower);
+  const nearPlayer = state.player && Math.hypot(state.player.x - t.x, state.player.y - t.y) < t.range + 220;
   ctx.save();
-  ctx.strokeStyle = isP ? "rgba(96,165,250,.18)" : "rgba(248,113,113,.18)";
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = isP ? "rgba(96,165,250,.45)" : "rgba(248,113,113,.48)";
+  ctx.lineWidth = nearPlayer ? 2.6 : 1.5;
+  ctx.setLineDash([10, 8]);
   ctx.beginPath(); ctx.arc(t.x, t.y, t.range, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
   drawSpriteOrCircle(img, t.x, t.y, 68, isP ? "#2563eb" : "#dc2626", "#fde68a");
   ctx.fillStyle = "#fff"; ctx.font = "bold 9px system-ui"; ctx.textAlign = "center";
   ctx.fillText(t.id.slice(-1) === "1" ? "T1" : t.id.slice(-1) === "2" ? "T2" : "T3", t.x, t.y + 30);
@@ -1159,8 +1205,11 @@ function drawDebugOverlay() {
   ctx.setLineDash([]);
 
   for (const j of state.beasts) {
-    ctx.fillStyle = "#fde047"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
-    ctx.fillText(`${j.id} (${j.zone})`, j.homeX, j.homeY + 38);
+    const src = j.kind === "blue_buff" ? ASSET_PATHS.sprites.blue_buff : j.kind === "red_buff" ? ASSET_PATHS.sprites.red_buff : null;
+    const loaded = src ? Boolean(getReadyImage(src)) : true;
+    ctx.fillStyle = loaded ? "#fde047" : "#f87171";
+    ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+    ctx.fillText(`${j.id} (${j.zone})${loaded ? "" : " !IMG"}`, j.homeX, j.homeY + 38);
   }
   for (const b of state.bots) {
     if (b.respawn > 0) continue;
@@ -1211,7 +1260,7 @@ function draw() {
   }
 
   for (const b of state.bushes) {
-    ctx.fillStyle = "rgba(38,118,58,.45)"; ctx.strokeStyle = "rgba(154,230,130,.55)"; ctx.lineWidth = 2;
+    ctx.fillStyle = "rgba(38,118,58,.24)"; ctx.strokeStyle = "rgba(154,230,130,.5)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
@@ -1227,10 +1276,10 @@ function draw() {
     const buffImg =
       j.kind === "blue_buff" ? getReadyImage(ASSET_PATHS.sprites.blue_buff) :
       j.kind === "red_buff" ? getReadyImage(ASSET_PATHS.sprites.red_buff) : null;
-    drawSpriteOrCircle(buffImg, j.x, j.y, j.isBuff ? 64 : 40, j.color, "#0f172a");
+    drawSpriteOrCircle(buffImg, j.x, j.y, j.isBuff ? 68 : 40, j.color, "#0f172a");
     ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
-    ctx.fillText(j.name, j.x, j.y - 40);
-    drawHpBar(j.x, j.y - 34, 44, j.hp / j.maxHp, j.color);
+    ctx.fillText(j.name, j.x, j.y - 42);
+    drawHpBar(j.x, j.y - 36, 44, j.hp / j.maxHp, j.color);
   }
 
   if (state.wisp.active) {
@@ -1276,8 +1325,10 @@ function draw() {
 
   for (const b of state.bots) {
     if (b.respawn > 0) continue;
+    if (!canSeeEntity(p.side, b)) continue;
     const isP = b.side === "pandava";
-    drawCircularPortrait(b, 22, isP ? "#60a5fa" : "#f87171", 1);
+    const hiddenAlpha = isInBush(b) ? 0.55 : 1;
+    drawCircularPortrait(b, 22, isP ? "#60a5fa" : "#f87171", hiddenAlpha);
     ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
     ctx.fillText(b.name, b.x, b.y - 36);
     drawHpBar(b.x, b.y - 30, 44, b.hp / b.maxHp, isP ? "#60a5fa" : "#f87171");
@@ -1293,7 +1344,7 @@ function draw() {
   }
 
   if (p.respawn <= 0) {
-    const inBush = state.bushes.some((b) => Math.hypot(p.x - b.x, p.y - b.y) < b.r);
+    const inBush = isInBush(p);
     if (state.buffs[p.side]?.trueDmgTimer > 0) {
       ctx.strokeStyle = "#7ef9ff"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(p.x, p.y, 31, 0, Math.PI * 2); ctx.stroke();
