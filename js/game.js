@@ -96,7 +96,9 @@ function portraitForHero(hero) {
 const LANE_PATHS = {
   mid: [
     { x: 360, y: 1640 },
-    { x: 1600, y: 1000 },
+    { x: 1405, y: 1158 },
+    { x: 1606, y: 1059 },
+    { x: 1790, y: 956 },
     { x: 2840, y: 360 }
   ],
   top: [
@@ -104,7 +106,8 @@ const LANE_PATHS = {
     { x: 251, y: 1408 },
     { x: 225, y: 1063 },
     { x: 257, y: 785 },
-    { x: 360, y: 360 },
+    { x: 444, y: 332 },
+    { x: 613, y: 522 },
     { x: 1003, y: 222 },
     { x: 1730, y: 208 },
     { x: 2368, y: 266 },
@@ -186,8 +189,8 @@ function rollJungleBeasts() {
   return [
     makeBeast("p_blue", "left", BUFF_TEMPLATES.blue, { x: 774, y: 965 }, true),
     makeBeast("p_red", "left", BUFF_TEMPLATES.red, { x: 1081, y: 1620 }, true),
-    makeBeast("k_blue", "right", BUFF_TEMPLATES.blue, { x: 2426, y: 1035 }, true),
-    makeBeast("k_red", "right", BUFF_TEMPLATES.red, { x: 2119, y: 380 }, true),
+    makeBeast("k_blue", "right", BUFF_TEMPLATES.blue, { x: 2425, y: 1159 }, true),
+    makeBeast("k_red", "right", BUFF_TEMPLATES.red, { x: 2098, y: 501 }, true),
     makeBeast("p_minor", "left", MINOR_BEAST_POOL[0], { x: 543, y: 1143 }, false),
     makeBeast("k_minor", "right", MINOR_BEAST_POOL[1], { x: 2674, y: 949 }, false)
   ];
@@ -231,10 +234,26 @@ const state = {
     kaurava: { side: "kaurava", x: 2840, y: 360, hp: 6000, maxHp: 6000, cd: 0 }
   },
   bushes: [
-    { x: 1120, y: 1090, r: 54 }, { x: 2080, y: 910, r: 54 },
-    { x: 1540, y: 470, r: 52 }, { x: 1660, y: 1530, r: 52 },
-    { x: 155, y: 980, r: 52 }, { x: 1600, y: 150, r: 52 },
-    { x: 3045, y: 1020, r: 52 }, { x: 1600, y: 1850, r: 52 }
+    // Batch 1 (10 spots)
+    { x: 1140, y: 1474, r: 54 },
+    { x: 1048, y: 1497, r: 54 },
+    { x: 956, y: 1550, r: 54 },
+    { x: 976, y: 1666, r: 54 },
+    { x: 1321, y: 1574, r: 54 },
+    { x: 1273, y: 1661, r: 54 },
+    { x: 1237, y: 1723, r: 54 },
+    { x: 1450, y: 1320, r: 54 },
+    { x: 1933, y: 1396, r: 54 },
+    { x: 1729, y: 1383, r: 54 },
+
+    // Batch 2 (7 tapped spots)
+    { x: 2465, y: 1884, r: 54 },
+    { x: 2257, y: 1949, r: 54 },
+    { x: 1842, y: 1956, r: 54 },
+    { x: 1341, y: 1944, r: 54 },
+    { x: 2417, y: 1617, r: 54 },
+    { x: 2083, y: 1651, r: 54 },
+    { x: 1944, y: 1485, r: 54 }
   ],
   waveTimer: 1.5,
   lastDt: 0.016,
@@ -623,7 +642,7 @@ function startMatch() {
 
   state.bots = bots;
   queueWave();
-  setBanner("5-role split active · Jungle camps & bot lane paths updated.", 3.5);
+  setBanner("5-role split active · Restricted bush stealth list applied.", 3.5);
   state.started = true;
 }
 
@@ -708,15 +727,17 @@ function triggerKaaliyaSiege(chosenLane) {
 }
 
 function stepAlongPath(ent, path, reverse = false) {
-  const idx = Math.max(0, Math.min(path.length - 1, ent.wp));
-  const pt = path[idx];
+  const maxIdx = path.length - 1;
+  ent.wp = Math.max(0, Math.min(maxIdx, ent.wp));
+  const pt = path[ent.wp];
   const dx = pt.x - ent.x;
   const dy = pt.y - ent.y;
   const d = Math.hypot(dx, dy);
-  if (d < 48) {
+  if (d < 34) {
     const next = ent.wp + (reverse ? -1 : 1);
-    if (next >= 0 && next < path.length) ent.wp = next;
-    return false;
+    if (next < 0 || next > maxIdx) return false;
+    ent.wp = next;
+    return true;
   }
   ent.x += (dx / d) * ent.spd * state.lastDt;
   ent.y += (dy / d) * ent.spd * state.lastDt;
